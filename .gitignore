@@ -39,3 +39,9 @@ frontend/public/*.webp
 frontend/public/*.png
 frontend/public/*.jpg
 frontend/public/*.jpeg
+
+# Understand-Anything local knowledge graph (internal only)
+.ua/
+
+# Markdown documentation files (local only)
+*.md
