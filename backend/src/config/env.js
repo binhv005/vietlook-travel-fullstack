@@ -11,7 +11,7 @@ dotenv.config({ path: path.join(BACKEND_ROOT, '.env') })
 const parseList = (val) =>
   (val || '')
     .split(',')
-    .map((s) => s.trim())
+    .map((s) => s.trim().replace(/\/+$/, ''))
     .filter(Boolean)
 
 const nodeEnv = process.env.NODE_ENV || 'development'

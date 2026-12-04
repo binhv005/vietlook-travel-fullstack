@@ -5,6 +5,19 @@ import { env } from './config/env.js'
 import apiRoutes from './routes/index.js'
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js'
 
+const isOriginAllowed = (origin, allowedList) => {
+  const clean = origin.replace(/\/+$/, '')
+  return allowedList.some((pattern) => {
+    if (pattern === '*') return true
+    if (pattern === clean) return true
+    if (pattern.includes('*')) {
+      const re = new RegExp(`^${pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]+')}$`)
+      return re.test(clean)
+    }
+    return false
+  })
+}
+
 export function createApp() {
   const app = express()
 
@@ -19,7 +32,7 @@ export function createApp() {
     cors({
       origin(origin, callback) {
         if (!origin) return callback(null, true)
-        if (env.corsOrigins.includes(origin)) return callback(null, true)
+        if (isOriginAllowed(origin, env.corsOrigins)) return callback(null, true)
         return callback(null, false)
       },
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
