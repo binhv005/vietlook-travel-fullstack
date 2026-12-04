@@ -58,8 +58,11 @@ export async function adminFetch(path, options = {}) {
     if (unauthorizedHandler) unauthorizedHandler()
   }
 
-  if (!res.ok || payload?.success === false) {
-    const err = new Error(payload?.error?.message || `Request failed (${res.status})`)
+  if (!res.ok || !payload || payload.success === false) {
+    const err = new Error(
+      payload?.error?.message ||
+        (!payload ? `Invalid JSON response (${res.status})` : `Request failed (${res.status})`),
+    )
     err.status = res.status
     err.code = payload?.error?.code || 'REQUEST_ERROR'
     err.details = payload?.error?.details || []

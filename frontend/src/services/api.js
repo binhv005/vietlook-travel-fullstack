@@ -32,8 +32,11 @@ export async function apiFetch(path, options = {}) {
     payload = null
   }
 
-  if (!response.ok || payload?.success === false) {
-    const err = new Error(payload?.error?.message || `Request failed (${response.status})`)
+  if (!response.ok || !payload || payload.success === false) {
+    const err = new Error(
+      payload?.error?.message ||
+        (!payload ? `Invalid JSON response (${response.status})` : `Request failed (${response.status})`),
+    )
     err.status = response.status
     err.code = payload?.error?.code || 'REQUEST_ERROR'
     err.details = payload?.error?.details || []

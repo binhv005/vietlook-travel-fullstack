@@ -46,7 +46,7 @@ export function CatalogProvider({ children }) {
     ]).then(([cfg, dest, pkgs, cars, exps, revs]) => {
       setState((prev) => ({
         ...prev,
-        ...(cfg.status === 'fulfilled'
+        ...(cfg.status === 'fulfilled' && cfg.value?.data
           ? {
               contact: cfg.value.data.contact || prev.contact,
               ratings: cfg.value.data.ratings || prev.ratings,
@@ -55,21 +55,21 @@ export function CatalogProvider({ children }) {
               stopInfo: cfg.value.data.stopInfo || prev.stopInfo,
             }
           : {}),
-        ...(dest.status === 'fulfilled'
+        ...(dest.status === 'fulfilled' && dest.value?.data
           ? {
               regions: dest.value.data.regions || prev.regions,
               otherLocations: dest.value.data.otherLocations || prev.otherLocations,
             }
           : {}),
-        ...(pkgs.status === 'fulfilled' ? { packages: pkgs.value.data || prev.packages } : {}),
-        ...(cars.status === 'fulfilled'
+        ...(pkgs.status === 'fulfilled' && pkgs.value?.data ? { packages: pkgs.value.data || prev.packages } : {}),
+        ...(cars.status === 'fulfilled' && cars.value?.data
           ? {
               vehicles: cars.value.data.vehicles || prev.vehicles,
               carCities: cars.value.data.cities || prev.carCities,
             }
           : {}),
-        ...(exps.status === 'fulfilled' ? { experiences: exps.value.data || prev.experiences } : {}),
-        ...(revs.status === 'fulfilled'
+        ...(exps.status === 'fulfilled' && exps.value?.data ? { experiences: exps.value.data || prev.experiences } : {}),
+        ...(revs.status === 'fulfilled' && revs.value?.data
           ? {
               reviews: revs.value.data.reviews || prev.reviews,
               ratings: revs.value.data.ratings || prev.ratings,
