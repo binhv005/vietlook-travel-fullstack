@@ -12,6 +12,7 @@ import {
   Destination,
   Experience,
   FastTrackPackage,
+  Inquiry,
   Package,
   PartnerProject,
   Policy,
@@ -21,6 +22,7 @@ import {
   Tour,
   Vehicle,
 } from '../src/models/index.js'
+import { seedDemoInquiries } from './demoInquiries.js'
 import * as feData from '../../frontend/src/data.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -346,6 +348,10 @@ export async function seedDatabase() {
       role: 'super_admin',
       isActive: true,
     })
+  }
+
+  if (env.nodeEnv !== 'test' && (await Inquiry.countDocuments()) === 0) {
+    await seedDemoInquiries()
   }
 
   return {

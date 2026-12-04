@@ -1,20 +1,37 @@
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import {
+  Briefcase,
+  Car,
+  ChevronsLeft,
+  ChevronsRight,
+  FileText,
+  Globe,
+  Inbox,
+  KeyRound,
+  LayoutDashboard,
+  LogOut,
+  Map,
+  Menu,
+  Settings,
+  ShieldCheck,
+  Star,
+} from 'lucide-react'
 import { useAdminAuth } from './AdminAuthContext'
 import { adminFetch } from './adminApi'
 import { Modal, StatusBadge, ToastBanner, useToast } from './AdminUi'
 import { cdn } from '../img'
 
 const NAV_ITEMS = [
-  { to: '/admin', end: true, label: 'Tổng quan', icon: '📊' },
-  { to: '/admin/inquiries', label: 'Đơn & Yêu cầu', icon: '📥' },
-  { to: '/admin/tours', label: 'Tour & Tuyến xe', icon: '🗺️' },
-  { to: '/admin/packages', label: 'Gói Tour dài ngày', icon: '🧳' },
-  { to: '/admin/posts', label: 'Travel Guide & Tin tức', icon: '📝' },
-  { to: '/admin/services', label: 'Điểm đến · Xe · Visa', icon: '🚐' },
-  { to: '/admin/reviews', label: 'Đánh giá & Đối tác B2B', icon: '⭐' },
-  { to: '/admin/settings', label: 'Cấu hình · Chính sách · Media', icon: '⚙️' },
-  { to: '/admin/users', label: 'Tài khoản Admin', icon: '🔐', superOnly: true },
+  { to: '/admin', end: true, label: 'Tổng quan', icon: LayoutDashboard },
+  { to: '/admin/inquiries', label: 'Đơn & Yêu cầu', icon: Inbox },
+  { to: '/admin/tours', label: 'Tour & Tuyến xe', icon: Map },
+  { to: '/admin/packages', label: 'Gói Tour dài ngày', icon: Briefcase },
+  { to: '/admin/posts', label: 'Travel Guide & Tin tức', icon: FileText },
+  { to: '/admin/services', label: 'Điểm đến · Xe · Visa', icon: Car },
+  { to: '/admin/reviews', label: 'Đánh giá & Đối tác B2B', icon: Star },
+  { to: '/admin/settings', label: 'Cấu hình · Chính sách · Media', icon: Settings },
+  { to: '/admin/users', label: 'Tài khoản Admin', icon: ShieldCheck, superOnly: true },
 ]
 
 const CRUMBS = {
@@ -75,29 +92,33 @@ export default function AdminLayout() {
           onClick={() => setCollapsed((v) => !v)}
           className="hidden rounded-lg p-1.5 text-white/70 hover:bg-white/10 hover:text-white lg:block"
           title={collapsed ? 'Mở rộng menu' : 'Thu gọn menu'}
+          aria-label={collapsed ? 'Mở rộng menu' : 'Thu gọn menu'}
         >
-          {collapsed ? '»' : '«'}
+          {collapsed ? <ChevronsRight className="size-4" aria-hidden="true" /> : <ChevronsLeft className="size-4" aria-hidden="true" />}
         </button>
       </div>
 
       <nav className="flex-1 space-y-1 overflow-y-auto px-2.5 py-4" aria-label="Admin Navigation">
-        {visibleNav.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.end}
-            onClick={() => setMobileOpen(false)}
-            title={collapsed ? item.label : undefined}
-            className={({ isActive }) =>
-              `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
-                isActive ? 'bg-[#0f5ea8] text-white shadow-sm' : 'text-white/75 hover:bg-white/10 hover:text-white'
-              }`
-            }
-          >
-            <span className="shrink-0 text-base">{item.icon}</span>
-            {!collapsed && <span className="truncate">{item.label}</span>}
-          </NavLink>
-        ))}
+        {visibleNav.map((item) => {
+          const NavIcon = item.icon
+          return (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              onClick={() => setMobileOpen(false)}
+              title={collapsed ? item.label : undefined}
+              className={({ isActive }) =>
+                `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+                  isActive ? 'bg-[#0f5ea8] text-white shadow-sm' : 'text-white/75 hover:bg-white/10 hover:text-white'
+                }`
+              }
+            >
+              <NavIcon className="size-4 shrink-0" aria-hidden="true" />
+              {!collapsed && <span className="truncate">{item.label}</span>}
+            </NavLink>
+          )
+        })}
       </nav>
 
       <div className="border-t border-white/10 p-3">
@@ -113,7 +134,7 @@ export default function AdminLayout() {
           rel="noreferrer"
           className="flex items-center justify-center gap-2 rounded-xl border border-white/20 px-3 py-2 text-xs font-semibold text-white/90 hover:bg-white/10"
         >
-          <span>🌐</span>
+          <Globe className="size-4 shrink-0" aria-hidden="true" />
           {!collapsed && <span>Xem Website</span>}
         </Link>
       </div>
@@ -144,7 +165,7 @@ export default function AdminLayout() {
               className="rounded-lg border border-line p-2 text-ink lg:hidden"
               aria-label="Mở menu"
             >
-              ☰
+              <Menu className="size-5" aria-hidden="true" />
             </button>
             <div className="min-w-0">
               <nav className="flex items-center gap-1.5 text-xs text-muted" aria-label="Breadcrumb">
@@ -165,15 +186,17 @@ export default function AdminLayout() {
             <button
               type="button"
               onClick={() => setPwOpen(true)}
-              className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-ink hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-ink hover:bg-slate-50"
             >
+              <KeyRound className="size-3.5" aria-hidden="true" />
               Đổi mật khẩu
             </button>
             <button
               type="button"
               onClick={logout}
-              className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700"
             >
+              <LogOut className="size-3.5" aria-hidden="true" />
               Đăng xuất
             </button>
           </div>

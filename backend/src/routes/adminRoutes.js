@@ -39,6 +39,8 @@ router.get('/auth/me', asyncHandler(ctrl.me))
 router.post('/auth/change-password', validate(changePasswordSchema), asyncHandler(ctrl.changePassword))
 
 router.get('/stats', asyncHandler(ctrl.stats))
+router.post('/demo-data', asyncHandler(ctrl.seedDemoData))
+router.delete('/demo-data', asyncHandler(ctrl.clearDemoData))
 
 // Admin Users (super_admin only)
 router.get('/users', requireRole('super_admin'), asyncHandler(ctrl.listUsers))

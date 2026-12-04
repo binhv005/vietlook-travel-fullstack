@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { X } from 'lucide-react'
 import { adminFetch, uploadAdminMedia } from './adminApi'
 import { cdn } from '../img'
 
@@ -24,7 +25,9 @@ export function ToastBanner({ toast, onDismiss }) {
   return (
     <div role="status" className={`fixed bottom-5 right-5 z-[70] flex max-w-sm items-center gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-lg ${cls}`}>
       <span className="flex-1">{toast.message}</span>
-      <button type="button" onClick={onDismiss} className="text-xs opacity-60 hover:opacity-100">✕</button>
+      <button type="button" onClick={onDismiss} className="rounded p-0.5 opacity-60 hover:opacity-100" aria-label="Đóng thông báo">
+        <X className="size-4" aria-hidden="true" />
+      </button>
     </div>
   )
 }
@@ -67,7 +70,9 @@ export function Modal({ open, title, onClose, children, wide = false }) {
       <div className={`flex max-h-[90vh] w-full flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ${wide ? 'max-w-4xl' : 'max-w-xl'}`}>
         <div className="flex items-center justify-between border-b border-line px-6 py-4">
           <h3 className="text-lg font-bold text-ink">{title}</h3>
-          <button type="button" onClick={onClose} className="grid size-8 place-items-center rounded-lg text-muted hover:bg-slate-100 hover:text-ink" aria-label="Đóng">✕</button>
+          <button type="button" onClick={onClose} className="grid size-8 place-items-center rounded-lg text-muted hover:bg-slate-100 hover:text-ink" aria-label="Đóng">
+            <X className="size-4" aria-hidden="true" />
+          </button>
         </div>
         <div className="overflow-y-auto p-6">{children}</div>
       </div>

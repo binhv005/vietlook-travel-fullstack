@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
+import { Star } from 'lucide-react'
 import { apiFetch } from '../../services/api'
 import { adminFetch } from '../adminApi'
 import { ConfirmModal, ImageInput, Modal, StatusBadge, TableState } from '../AdminUi'
@@ -127,7 +128,13 @@ export default function ReviewsPartnersPage() {
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <h3 className="font-bold text-ink">{r.title}</h3>
-                    <p className="text-xs text-muted">{r.name} · {r.place} · {r.date} · ★ {r.rating}</p>
+                    <p className="flex flex-wrap items-center gap-1 text-xs text-muted">
+                      <span>{r.name} · {r.place} · {r.date} ·</span>
+                      <span className="inline-flex items-center gap-0.5 font-semibold text-amber-600">
+                        <Star className="size-3.5 fill-[#f6b01e] text-[#f6b01e]" aria-hidden="true" />
+                        {r.rating}
+                      </span>
+                    </p>
                   </div>
                   <StatusBadge value={r.isPublished ? 'published' : 'hidden'} label={r.isPublished ? 'Hiển thị' : 'Đang ẩn'} />
                 </div>

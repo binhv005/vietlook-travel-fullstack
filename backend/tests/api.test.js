@@ -566,4 +566,31 @@ describe('Admin Auth, RBAC, Stats, Media Upload & Full CRUD Sync', () => {
     })
     assert.equal(missing.status, 404)
   })
+
+  it('Admin can seed and clear demo inquiries on dashboard', async () => {
+    const seedRes = await request('POST', '/admin/demo-data', {
+      headers: { Authorization: `Bearer ${superToken}` },
+    })
+    assert.equal(seedRes.status, 200)
+    assert.equal(seedRes.json.data.inserted, 14)
+    assert.equal(seedRes.json.data.totalDemo, 14)
+
+    const statsAfterSeed = await request('GET', '/admin/stats', {
+      headers: { Authorization: `Bearer ${superToken}` },
+    })
+    assert.equal(statsAfterSeed.status, 200)
+    assert.equal(statsAfterSeed.json.data.counts.demoInquiries, 14)
+
+    const clearRes = await request('DELETE', '/admin/demo-data', {
+      headers: { Authorization: `Bearer ${superToken}` },
+    })
+    assert.equal(clearRes.status, 200)
+    assert.equal(clearRes.json.data.deleted, 14)
+
+    const statsAfterClear = await request('GET', '/admin/stats', {
+      headers: { Authorization: `Bearer ${superToken}` },
+    })
+    assert.equal(statsAfterClear.status, 200)
+    assert.equal(statsAfterClear.json.data.counts.demoInquiries, 0)
+  })
 })

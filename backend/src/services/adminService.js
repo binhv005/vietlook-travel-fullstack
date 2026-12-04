@@ -8,6 +8,7 @@ import * as inquiryRepo from '../repositories/inquiryRepository.js'
 import { ApiError } from '../utils/ApiError.js'
 import { hashPassword, verifyPassword } from '../utils/password.js'
 import { deleteFromCloudinary, isCloudinaryEnabled, uploadBufferToCloudinary } from './cloudinaryService.js'
+import { clearDemoInquiries, seedDemoInquiries } from '../../database/demoInquiries.js'
 
 const ALLOWED_SETTING_KEYS = new Set(['contact', 'ratings', 'hero_slides', 'other_locations', 'stop_info'])
 const isDupKey = (err) => err?.code === 11000
@@ -114,6 +115,14 @@ export async function deleteUser(id, actorId) {
 // ---------- Dashboard Stats ----------
 export async function getDashboardStats() {
   return adminRepo.getDashboardStats()
+}
+
+export async function seedDemoData() {
+  return seedDemoInquiries()
+}
+
+export async function clearDemoData() {
+  return clearDemoInquiries()
 }
 
 // ---------- Inquiries ----------

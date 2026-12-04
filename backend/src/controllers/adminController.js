@@ -13,6 +13,8 @@ export const changePassword = async (req, res) => {
 
 // ---------- Dashboard Stats ----------
 export const stats = async (_req, res) => sendOk(res, await adminService.getDashboardStats())
+export const seedDemoData = async (_req, res) => sendOk(res, await adminService.seedDemoData())
+export const clearDemoData = async (_req, res) => sendOk(res, await adminService.clearDemoData())
 
 // ---------- Admin Users (super_admin) ----------
 export const listUsers = async (_req, res) => sendOk(res, await adminService.listUsers())
