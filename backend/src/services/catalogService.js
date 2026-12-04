@@ -10,6 +10,21 @@ const LEN_MATCH = {
   w3: (x) => Boolean(x.days && x.days >= 15),
 }
 
+const STYLE_MATCH = {
+  luxury: (x) => /luxury|vip|5[- ]star|cruise|emperor|paradise/i.test(`${x.title} ${x.summary || ''}`),
+  signature: (x) => /signature|best|highlight|classic/i.test(`${x.title} ${x.summary || ''}`) || Boolean(x.days && x.days >= 5),
+  culture: (x) =>
+    x.kind === 'experience' ||
+    /cultur|heritage|temple|citadel|village|craft|history|imperial|ancient|old quarter|war/i.test(
+      `${x.title} ${x.summary || ''} ${(x.types || []).join(' ')}`,
+    ),
+  family: (x) => /family|boat|island|beach|day trip|easy|cooking|cycle/i.test(`${x.title} ${x.summary || ''}`) || (x.days && x.days <= 5),
+  honeymoon: (x) => /honeymoon|romantic|cruise|beach|phu quoc|nha trang|hoi an|sunset/i.test(`${x.title} ${x.summary || ''}`),
+  classic: (x) => /classic|highlight|hanoi|ha long|ninh binh|hue|hoi an|mekong/i.test(`${x.title} ${x.summary || ''}`),
+  photography: (x) => /photo|scenic|terrace|ha giang|sapa|bay|sunset|cave|mountain/i.test(`${x.title} ${x.summary || ''}`),
+  tailor: () => true,
+}
+
 const splitCsv = (val) =>
   (val || '')
     .split(',')
@@ -50,12 +65,13 @@ export async function getPackageDetail(id) {
   return { package: pkg, stopInfo, related }
 }
 
-export async function queryTours({ q = '', kind = 'all', region = '', dest = '', len = '', lang = 'en', page = 1, limit = 24 }) {
+export async function queryTours({ q = '', kind = 'all', region = '', dest = '', len = '', style = '', lang = 'en', page = 1, limit = 24 }) {
   const all = await repo.listToursSummary({ kind, lang })
 
   const regions = splitCsv(region).filter((k) => REGION_KEYS.includes(k))
   const dests = splitCsv(dest)
   const lens = splitCsv(len).filter((k) => Boolean(LEN_MATCH[k]))
+  const styleKey = style.trim().toLowerCase()
   const qLower = q.trim().toLowerCase()
 
   const destInfo = {}
@@ -81,12 +97,13 @@ export async function queryTours({ q = '', kind = 'all', region = '', dest = '',
   const byText = qLower
     ? all.filter((x) => `${x.title} ${x.summary || ''} ${x.types.join(' ')} ${x.code || ''}`.toLowerCase().includes(qLower))
     : all
+  const byStyle = STYLE_MATCH[styleKey] ? byText.filter(STYLE_MATCH[styleKey]) : byText
   const byLen = (x) => !lens.length || lens.some((k) => LEN_MATCH[k](x))
   const byPlace = (x) => (!regions.length && !dests.length) || regions.some((r) => x.region.includes(r)) || dests.some((d) => x.types.includes(d))
 
-  const placePool = byText.filter(byLen)
-  const lenPool = byText.filter(byPlace)
-  const filtered = byText.filter(byLen).filter(byPlace)
+  const placePool = byStyle.filter(byLen)
+  const lenPool = byStyle.filter(byPlace)
+  const filtered = byStyle.filter(byLen).filter(byPlace)
 
   const regionCounts = {}
   for (const r of REGION_KEYS) {

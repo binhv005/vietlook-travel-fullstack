@@ -94,14 +94,18 @@ export function Footer() {
               <span>
                 {CONTACT.companyEn}
                 <br />
-                <span className="text-base text-white/75">{CONTACT.companyEn}</span>
+                <span className="text-base text-white/75">{CONTACT.companyVi}</span>
                 <br />
                 <span className="text-base text-white/75">{CONTACT.address}</span>
               </span>
             </p>
             <ul className="mt-4 space-y-1 text-sm">
-              <li>{ft.bizNo}: <span className="text-white">{CONTACT.businessNo}</span></li>
-              <li>{ft.license}: <span className="text-white">{CONTACT.licenseNo}</span></li>
+              {CONTACT.businessNo && !/^\[PENDING/i.test(CONTACT.businessNo) && (
+                <li>{ft.bizNo}: <span className="text-white">{CONTACT.businessNo}</span></li>
+              )}
+              {CONTACT.licenseNo && !/^\[PENDING/i.test(CONTACT.licenseNo) && (
+                <li>{ft.license}: <span className="text-white">{CONTACT.licenseNo}</span></li>
+              )}
             </ul>
             <a className="btn mt-6 bg-accent text-white hover:bg-accent-dark" href="https://www.google.com/maps/place/C%C3%94NG+TY+TNHH+DU+L%E1%BB%8ACH+V%C3%80+TH%C6%AF%C6%A0NG+M%E1%BA%A0I+VIETLOOK/@20.974695,105.7628247,17z/data=!3m1!4b1!4m6!3m5!1s0x313453afc2453f97:0xb2e39d46824e00e6!8m2!3d20.974695!4d105.7653996!16s%2Fg%2F11w1k04chw" target="_blank" rel="noreferrer">
               <Icon name="directions" size={16} /> {f3.directions}

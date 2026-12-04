@@ -593,4 +593,163 @@ describe('Admin Auth, RBAC, Stats, Media Upload & Full CRUD Sync', () => {
     assert.equal(statsAfterClear.status, 200)
     assert.equal(statsAfterClear.json.data.counts.demoInquiries, 0)
   })
+
+  it('P0 security & integrity regressions: sanitizes HTML, blocks SVG/spoofed uploads, preserves tour children/cancellation on partial update', async () => {
+    // 1. HTML sanitization (BUG-02)
+    const xssSlug = `test-xss-${Date.now()}`
+    const xssCreate = await request('POST', '/admin/posts', {
+      headers: { Authorization: `Bearer ${superToken}` },
+      body: {
+        slug: xssSlug,
+        title: 'Sanitize Test Post',
+        html: '<p>Clean</p><img src="https://example.com/a.jpg" onerror="alert(1)" /><script>alert(1)</script><a href="javascript:alert(1)">bad</a>',
+      },
+    })
+    assert.equal(xssCreate.status, 201)
+    const postGet = await request('GET', `/posts/${xssSlug}`)
+    const savedHtml = postGet.json.data.post.html
+    assert.ok(savedHtml.includes('<p>Clean</p>'))
+    assert.ok(!savedHtml.includes('<script'))
+    assert.ok(!savedHtml.includes('onerror'))
+    assert.ok(!savedHtml.includes('javascript:'))
+    await request('DELETE', `/admin/posts/${xssSlug}`, { headers: { Authorization: `Bearer ${superToken}` } })
+
+    // 2. Reject SVG & spoofed PNG mime (BUG-03)
+    const svgForm = new FormData()
+    svgForm.append('file', new Blob(['<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'], { type: 'image/svg+xml' }), 'evil.svg')
+    const svgRes = await fetch(`${baseUrl}/admin/media`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${superToken}` },
+      body: svgForm,
+    })
+    assert.equal(svgRes.status, 400)
+
+    const spoofForm = new FormData()
+    spoofForm.append('file', new Blob(['<html><script>alert(1)</script></html>'], { type: 'image/png' }), 'fake.png')
+    const spoofRes = await fetch(`${baseUrl}/admin/media`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${superToken}` },
+      body: spoofForm,
+    })
+    assert.equal(spoofRes.status, 400)
+
+    // 3. Partial PUT /admin/tours/:id preserves children & cancellation (BUG-04)
+    const tSlug = `test-preserve-${Date.now()}`
+    const tCreate = await request('POST', '/admin/tours', {
+      headers: { Authorization: `Bearer ${superToken}` },
+      body: {
+        id: tSlug,
+        title: 'Preserve Fields Tour',
+        kind: 'tour',
+        children: ['Free under 5'],
+        cancellation: ['24h free cancel'],
+        html: '<p>Ok</p>',
+      },
+    })
+    assert.equal(tCreate.status, 201)
+    const tPut = await request('PUT', `/admin/tours/${tSlug}`, {
+      headers: { Authorization: `Bearer ${superToken}` },
+      body: { title: 'Preserve Fields Tour Updated', kind: 'tour', html: '<p>Updated</p>' },
+    })
+    assert.equal(tPut.status, 200)
+    const tGet = await request('GET', `/tours/${tSlug}`)
+    assert.deepEqual(tGet.json.data.tour.children, ['Free under 5'])
+    assert.deepEqual(tGet.json.data.tour.cancellation, ['24h free cancel'])
+    await request('DELETE', `/admin/tours/${tSlug}`, { headers: { Authorization: `Bearer ${superToken}` } })
+  })
+
+  it('P1 security & validation regressions: strict editor RBAC, token revocation, spam removal, 400/409 handling & site-settings schema', async () => {
+    // 1. Seeded gambling spam post removed (BUG-07)
+    const spamRes = await request('GET', '/posts?q=casino')
+    assert.equal(spamRes.status, 200)
+    assert.equal(spamRes.json.data.length, 0)
+
+    // 2. Editor RBAC + Token revocation on password change (BUG-05, BUG-08)
+    const edRes = await request('POST', '/admin/users', {
+      headers: { Authorization: `Bearer ${superToken}` },
+      body: { email: 'p1-editor@vietlook.local', name: 'P1 Editor', password: 'EditorPassword123!', role: 'editor', isActive: true },
+    })
+    assert.equal(edRes.status, 201)
+    const edId = edRes.json.data.id
+
+    const edLogin = await request('POST', '/admin/auth/login', {
+      body: { email: 'p1-editor@vietlook.local', password: 'EditorPassword123!' },
+    })
+    const oldEdToken = edLogin.json.data.token
+
+    assert.equal((await request('GET', '/admin/inquiries', { headers: { Authorization: `Bearer ${oldEdToken}` } })).status, 403)
+    assert.equal((await request('POST', '/admin/demo-data', { headers: { Authorization: `Bearer ${oldEdToken}` } })).status, 403)
+    assert.equal((await request('GET', '/admin/site-settings', { headers: { Authorization: `Bearer ${oldEdToken}` } })).status, 403)
+    assert.equal((await request('GET', '/admin/policies', { headers: { Authorization: `Bearer ${oldEdToken}` } })).status, 403)
+    const edStats = await request('GET', '/admin/stats', { headers: { Authorization: `Bearer ${oldEdToken}` } })
+    assert.equal(edStats.status, 200)
+    assert.deepEqual(edStats.json.data.recentInquiries, [])
+
+    const pwRes = await request('POST', '/admin/auth/change-password', {
+      headers: { Authorization: `Bearer ${oldEdToken}` },
+      body: { currentPassword: 'EditorPassword123!', newPassword: 'EditorNewPassword456!' },
+    })
+    assert.equal(pwRes.status, 200)
+    assert.ok(pwRes.json.data.token)
+    assert.equal((await request('GET', '/admin/auth/me', { headers: { Authorization: `Bearer ${oldEdToken}` } })).status, 401)
+    assert.equal((await request('GET', '/admin/auth/me', { headers: { Authorization: `Bearer ${pwRes.json.data.token}` } })).status, 200)
+    await request('DELETE', `/admin/users/${edId}`, { headers: { Authorization: `Bearer ${superToken}` } })
+
+    // 3. Invalid param / duplicate key errors return 400/409 instead of 500 (BUG-09)
+    const ftNan = await request('PUT', '/admin/fast-track/not-a-number', {
+      headers: { Authorization: `Bearer ${superToken}` },
+      body: { group: 'arrival', en: 'Test', zh: 'Test', desc: { en: 'Desc', zh: 'Desc' }, prices: { SGN: 20 } },
+    })
+    assert.equal(ftNan.status, 400)
+
+    const d1 = await request('POST', '/admin/destinations', {
+      headers: { Authorization: `Bearer ${superToken}` },
+      body: { region: 'north', name: 'P1 Dest A', img: '/img/tour/ha-long.webp', desc: 'Destination A', sortOrder: 90 },
+    })
+    assert.equal(d1.status, 201)
+    const d2 = await request('POST', '/admin/destinations', {
+      headers: { Authorization: `Bearer ${superToken}` },
+      body: { region: 'north', name: 'P1 Dest B', img: '/img/tour/ha-long.webp', desc: 'Destination B', sortOrder: 91 },
+    })
+    assert.equal(d2.status, 201)
+    const dDup = await request('PUT', `/admin/destinations/${d2.json.data.id}`, {
+      headers: { Authorization: `Bearer ${superToken}` },
+      body: { region: 'north', name: 'P1 Dest A', img: '/img/tour/ha-long.webp', desc: 'Destination Dup', sortOrder: 91 },
+    })
+    assert.equal(dDup.status, 409)
+    await request('DELETE', `/admin/destinations/${d1.json.data.id}`, { headers: { Authorization: `Bearer ${superToken}` } })
+    await request('DELETE', `/admin/destinations/${d2.json.data.id}`, { headers: { Authorization: `Bearer ${superToken}` } })
+
+    // 4. Site-settings rejects missing or invalid value (BUG-10)
+    assert.equal((await request('PUT', '/admin/site-settings/stop_info', { headers: { Authorization: `Bearer ${superToken}` }, body: {} })).status, 400)
+    assert.equal((await request('PUT', '/admin/site-settings/ratings', { headers: { Authorization: `Bearer ${superToken}` }, body: { value: 'invalid' } })).status, 400)
+  })
+
+  it('P2-P3 regressions: tours style filter, car-quote @handle email accuracy, X-Admin-Key change-password guard', async () => {
+    // 1. Travel style query filtering (BUG-11)
+    const styleRes = await request('GET', '/tours?kind=inbound&style=culture')
+    assert.equal(styleRes.status, 200)
+    assert.ok(styleRes.json.meta.total > 0)
+
+    // 2. Car-quote with @telegram handle keeps email null (BUG-13)
+    const carRes = await request('POST', '/inquiries/car-quote', {
+      body: { contact: '@telegram_p2_test', city: 'ha-noi', pax: 2 },
+    })
+    assert.equal(carRes.status, 201)
+    const carDetail = await request('GET', `/admin/inquiries/${carRes.json.data.referenceCode}`, {
+      headers: { Authorization: `Bearer ${superToken}` },
+    })
+    assert.equal(carDetail.json.data.email, null)
+    assert.equal(carDetail.json.data.preferredContact, '@telegram_p2_test')
+    await request('DELETE', `/admin/inquiries/${carRes.json.data.referenceCode}`, {
+      headers: { Authorization: `Bearer ${superToken}` },
+    })
+
+    // 3. X-Admin-Key change-password returns 400 (BUG-18)
+    const keyPw = await request('POST', '/admin/auth/change-password', {
+      headers: { 'X-Admin-Key': process.env.ADMIN_API_KEY },
+      body: { currentPassword: 'any', newPassword: 'NewPassword123!' },
+    })
+    assert.equal(keyPw.status, 400)
+  })
 })

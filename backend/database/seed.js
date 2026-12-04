@@ -307,7 +307,8 @@ export async function seedDatabase() {
     }),
   )
 
-  // 11. Posts (261 records from backend/database/seed-data/posts.json + detail JSONs)
+  // 11. Posts (260 clean records from backend/database/seed-data/posts.json + detail JSONs)
+  await Post.deleteOne({ slug: 'best-online-casinos-australia-top-aussie-gambling-sites-2024' })
   const postsList = readJson(path.join(DATA_DIR, 'posts.json'))
   await Post.bulkWrite(
     postsList.map((p, idx) => {

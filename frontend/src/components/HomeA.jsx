@@ -124,7 +124,7 @@ export function PackagesL1() {
   const { t } = useLang()
   const { packages: PACKAGES } = useCatalog()
   const c = t.l1.tours
-  const featured = PACKAGES.find((p) => p.featured)
+  const featured = PACKAGES.find((p) => p.featured) || PACKAGES[0] || null
   const rest = PACKAGES.filter((p) => p !== featured).slice(0, 6)
   return (
     <section className="reveal curve-bottom bg-sand py-14 font-l1 md:py-24" data-bg="paper">
@@ -141,7 +141,7 @@ export function PackagesL1() {
             </Link>
           </div>
         </div>
-        <FeaturedTour p={featured} />
+        {featured && <FeaturedTour p={featured} />}
         <div className="stagger m-rail mt-6 grid gap-6 md:grid-cols-3">
           {rest.map((p) => <TourCard key={p.id} p={p} />)}
         </div>

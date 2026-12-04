@@ -40,7 +40,16 @@ export function createApp() {
     }),
   )
   app.use(express.json({ limit: '1mb' }))
-  app.use('/uploads', express.static(env.uploadsDir, { maxAge: '7d' }))
+  app.use(
+    '/uploads',
+    express.static(env.uploadsDir, {
+      maxAge: '7d',
+      setHeaders(res) {
+        res.setHeader('X-Content-Type-Options', 'nosniff')
+        res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox")
+      },
+    }),
+  )
 
   app.use('/api', apiRoutes)
 

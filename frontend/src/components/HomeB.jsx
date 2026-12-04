@@ -196,7 +196,7 @@ export function GuideCard({ g, compact = false }) {
   return (
     <Link to={`/travel-guide/${g.slug}`} className="group flex flex-col overflow-hidden rounded-xl border border-line bg-white transition hover:-translate-y-1 hover:shadow-lg">
       <div className="aspect-[3/2] overflow-hidden bg-gradient-to-br from-brand to-brand-dark">
-        <img className="size-full object-cover transition duration-500 group-hover:scale-105" src={g.img} srcSet={srcSet(g.img)} sizes={CARD} alt={g.title} loading="lazy" />
+        <img className="size-full object-cover transition duration-500 group-hover:scale-105" src={cdn(g.img)} srcSet={srcSet(g.img)} sizes={CARD} alt={g.title} loading="lazy" />
       </div>
       <div className="flex flex-1 flex-col p-4 sm:p-5">
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-bold uppercase tracking-wide">
@@ -264,11 +264,11 @@ export function PlanFormL3() {
 
           {/* Form đầy đủ */}
           <form onSubmit={submit} data-form="trip-plan" className="grid content-start gap-x-5 gap-y-4 p-3 text-ink sm:grid-cols-2 sm:p-4 lg:py-8 lg:pr-8">
-            <label><span className="label">{f.name} <b className="text-accent-500">*</b></span><input className="field" name="name" required autoComplete="name" /></label>
-            <label><span className="label">{f.email} <b className="text-accent-500">*</b></span><input className="field" type="email" name="email" required autoComplete="email" /></label>
-            <label><span className="label">{f.phone}</span><input className="field" name="phone" type="tel" autoComplete="tel" /></label>
+            <label><span className="label">{f.name} <b className="text-accent-500">*</b></span><input className="field" name="name" required minLength={2} maxLength={120} autoComplete="name" /></label>
+            <label><span className="label">{f.email} <b className="text-accent-500">*</b></span><input className="field" type="email" name="email" required maxLength={160} autoComplete="email" /></label>
+            <label><span className="label">{f.phone}</span><input className="field" name="phone" type="tel" maxLength={40} autoComplete="tel" /></label>
             <label><span className="label">{f.month}</span><input className="field" name="month" type="month" /></label>
-            <label><span className="label">{f.travellers}</span><input className="field" name="pax" type="number" min="1" defaultValue="2" /></label>
+            <label><span className="label">{f.travellers}</span><input className="field" name="pax" type="number" min="1" max="500" defaultValue="2" /></label>
             <label><span className="label">{f.length}</span>
               <select className="field" name="length" defaultValue="w1">
                 <option value="w1">{t.pkg.w1}</option>
@@ -279,9 +279,9 @@ export function PlanFormL3() {
             <label className="sm:col-span-2"><span className="label">{f.where}</span>
               <select className="field" name="destinations" defaultValue="">
                 <option value="">{f.whereAny}</option>
-                <option>{t.dest.north}</option>
-                <option>{t.dest.central}</option>
-                <option>{t.dest.south}</option>
+                <option value="north">{t.dest.north}</option>
+                <option value="central">{t.dest.central}</option>
+                <option value="south">{t.dest.south}</option>
               </select>
             </label>
             <label className="sm:col-span-2"><span className="label">{f.ideas}</span><textarea className="field min-h-36" name="message" rows="5" placeholder={f.ideasPh} /></label>

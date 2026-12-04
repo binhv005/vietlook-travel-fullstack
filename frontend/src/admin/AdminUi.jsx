@@ -21,7 +21,9 @@ export function ToastBanner({ toast, onDismiss }) {
   const cls =
     toast.type === 'error'
       ? 'border-red-200 bg-red-50 text-red-800'
-      : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+      : toast.type === 'info'
+        ? 'border-sky-200 bg-sky-50 text-sky-800'
+        : 'border-emerald-200 bg-emerald-50 text-emerald-800'
   return (
     <div role="status" className={`fixed bottom-5 right-5 z-[70] flex max-w-sm items-center gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-lg ${cls}`}>
       <span className="flex-1">{toast.message}</span>

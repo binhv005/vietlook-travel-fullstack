@@ -1,18 +1,28 @@
 import * as inquiryService from '../services/inquiryService.js'
 import * as adminService from '../services/adminService.js'
 import * as catalogService from '../services/catalogService.js'
+import { ApiError } from '../utils/ApiError.js'
 import { sendCreated, sendOk } from '../utils/response.js'
 
 // ---------- Auth ----------
 export const login = async (req, res) => sendOk(res, await adminService.login(req.validatedBody.email, req.validatedBody.password))
 export const me = async (req, res) => sendOk(res, await adminService.getProfile(req.adminUser))
 export const changePassword = async (req, res) => {
+  if (!req.adminUser?.id) {
+    throw ApiError.badRequest('Password cannot be changed when authenticated via API key')
+  }
   const { currentPassword, newPassword } = req.validatedBody
   return sendOk(res, await adminService.changePassword(req.adminUser.id, currentPassword, newPassword))
 }
 
 // ---------- Dashboard Stats ----------
-export const stats = async (_req, res) => sendOk(res, await adminService.getDashboardStats())
+export const stats = async (req, res) => {
+  const data = await adminService.getDashboardStats()
+  if (req.adminUser?.role !== 'super_admin') {
+    return sendOk(res, { ...data, recentInquiries: [] })
+  }
+  return sendOk(res, data)
+}
 export const seedDemoData = async (_req, res) => sendOk(res, await adminService.seedDemoData())
 export const clearDemoData = async (_req, res) => sendOk(res, await adminService.clearDemoData())
 
@@ -63,7 +73,10 @@ export const updateCarCity = async (req, res) => sendOk(res, await adminService.
 export const deleteCarCity = async (req, res) => sendOk(res, await adminService.deleteCarCity(req.params.slug))
 
 // ---------- Fast-Track ----------
-export const updateFastTrack = async (req, res) => sendOk(res, await adminService.updateFastTrack(Number(req.params.id), req.validatedBody))
+export const updateFastTrack = async (req, res) => {
+  const id = req.validatedParams?.id ?? Number(req.params.id)
+  return sendOk(res, await adminService.updateFastTrack(id, req.validatedBody))
+}
 
 // ---------- Experiences ----------
 export const listExperiences = async (_req, res) => sendOk(res, await adminService.listExperiences())

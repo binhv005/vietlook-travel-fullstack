@@ -54,7 +54,12 @@ export async function touchAdminLastLogin(id) {
 }
 
 export async function updateAdminPassword(id, passwordHash) {
-  await AdminUser.updateOne({ _id: id }, { $set: { passwordHash } })
+  const row = await AdminUser.findByIdAndUpdate(
+    id,
+    { $set: { passwordHash }, $inc: { tokenVersion: 1 } },
+    { returnDocument: 'after' },
+  ).lean()
+  return mapAdminUser(row)
 }
 
 export async function listAdminUsers() {
@@ -88,7 +93,10 @@ export async function updateAdminUser(id, fields) {
   if (fields.role !== undefined) update.role = fields.role
   if (fields.isActive !== undefined) update.isActive = Boolean(fields.isActive)
   if (fields.passwordHash !== undefined) update.passwordHash = fields.passwordHash
-  const row = await AdminUser.findByIdAndUpdate(id, { $set: update }, { returnDocument: 'after' }).lean()
+  const revokeTokens =
+    fields.passwordHash !== undefined || fields.role !== undefined || fields.isActive === false
+  const ops = { $set: update, ...(revokeTokens ? { $inc: { tokenVersion: 1 } } : {}) }
+  const row = await AdminUser.findByIdAndUpdate(id, ops, { returnDocument: 'after' }).lean()
   return mapAdminUser(row)
 }
 
@@ -219,32 +227,28 @@ export async function createTour(data) {
 
 export async function updateTour(existingId, data) {
   const modified = data.modified || new Date().toISOString().slice(0, 10)
-  const res = await Tour.updateOne(
-    { id: existingId },
-    {
-      $set: {
-        code: data.code || null,
-        title: data.title,
-        kind: data.kind,
-        lang: data.lang || 'en',
-        days: data.days ?? null,
-        nights: data.nights ?? null,
-        priceFrom: data.priceFrom ?? null,
-        currency: data.currency || null,
-        img: data.img || null,
-        summary: data.summary || null,
-        modified,
-        region: data.regions || [],
-        types: data.types || [],
-        inclusions: data.inclusions || [],
-        exclusions: data.exclusions || [],
-        children: data.children || [],
-        cancellation: data.cancellation || [],
-        outline: data.outline || [],
-        html: data.html || '',
-      },
-    },
-  )
+  const fields = {
+    code: data.code ?? null,
+    title: data.title,
+    kind: data.kind,
+    days: data.days ?? null,
+    nights: data.nights ?? null,
+    priceFrom: data.priceFrom ?? null,
+    currency: data.currency ?? null,
+    img: data.img ?? null,
+    summary: data.summary ?? null,
+    modified,
+    html: data.html || '',
+    ...(data.lang !== undefined ? { lang: data.lang || 'en' } : {}),
+    ...(data.regions !== undefined ? { region: data.regions } : {}),
+    ...(data.types !== undefined ? { types: data.types } : {}),
+    ...(data.inclusions !== undefined ? { inclusions: data.inclusions } : {}),
+    ...(data.exclusions !== undefined ? { exclusions: data.exclusions } : {}),
+    ...(data.children !== undefined ? { children: data.children } : {}),
+    ...(data.cancellation !== undefined ? { cancellation: data.cancellation } : {}),
+    ...(data.outline !== undefined ? { outline: data.outline } : {}),
+  }
+  const res = await Tour.updateOne({ id: existingId }, { $set: fields })
   return res.matchedCount > 0
 }
 
@@ -320,21 +324,17 @@ export async function createPost(data) {
 
 export async function updatePost(slug, data) {
   const pubDate = data.date || new Date().toISOString().slice(0, 10)
-  const res = await Post.updateOne(
-    { slug },
-    {
-      $set: {
-        title: data.title,
-        date: pubDate,
-        lang: data.lang || 'en',
-        categories: data.categories || ['Blog'],
-        topics: data.topics || [],
-        img: data.img || null,
-        excerpt: data.excerpt || null,
-        html: data.html || '',
-      },
-    },
-  )
+  const fields = {
+    title: data.title,
+    date: pubDate,
+    img: data.img || null,
+    excerpt: data.excerpt || null,
+    html: data.html || '',
+    ...(data.lang !== undefined ? { lang: data.lang || 'en' } : {}),
+    ...(data.categories !== undefined ? { categories: data.categories } : {}),
+    ...(data.topics !== undefined ? { topics: data.topics } : {}),
+  }
+  const res = await Post.updateOne({ slug }, { $set: fields })
   return res.matchedCount > 0
 }
 

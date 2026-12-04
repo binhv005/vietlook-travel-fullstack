@@ -21,6 +21,8 @@ const EMPTY_TOUR = {
   typesText: '',
   inclusionsText: '',
   exclusionsText: '',
+  childrenText: '',
+  cancellationText: '',
   outlineText: '',
   html: '',
 }
@@ -101,6 +103,8 @@ export default function ToursPage() {
         typesText: (t.types || []).join(', '),
         inclusionsText: (t.inclusions || []).join('\n'),
         exclusionsText: (t.exclusions || []).join('\n'),
+        childrenText: (t.children || []).join('\n'),
+        cancellationText: (t.cancellation || []).join('\n'),
         outlineText: (t.outline || []).join('\n'),
         html: t.html || '',
       })
@@ -138,6 +142,8 @@ export default function ToursPage() {
       types: form.typesText.split(',').map((s) => s.trim()).filter(Boolean),
       inclusions: splitLines(form.inclusionsText),
       exclusions: splitLines(form.exclusionsText),
+      children: splitLines(form.childrenText),
+      cancellation: splitLines(form.cancellationText),
       outline: splitLines(form.outlineText),
       html: form.html,
     }
@@ -333,6 +339,14 @@ export default function ToursPage() {
           <label>
             <span className="label">Không bao gồm (mỗi dòng 1 mục)</span>
             <textarea rows="4" className="field text-xs" value={form.exclusionsText} onChange={(e) => setForm((f) => ({ ...f, exclusionsText: e.target.value }))} />
+          </label>
+          <label>
+            <span className="label">Chính sách trẻ em (mỗi dòng 1 mục)</span>
+            <textarea rows="3" className="field text-xs" value={form.childrenText} onChange={(e) => setForm((f) => ({ ...f, childrenText: e.target.value }))} />
+          </label>
+          <label>
+            <span className="label">Chính sách hoàn hủy (mỗi dòng 1 mục)</span>
+            <textarea rows="3" className="field text-xs" value={form.cancellationText} onChange={(e) => setForm((f) => ({ ...f, cancellationText: e.target.value }))} />
           </label>
           <label className="sm:col-span-2">
             <span className="label">Lịch trình tóm tắt (mỗi dòng 1 ngày, vd: Day 1: Hanoi arrival)</span>

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import jwt from 'jsonwebtoken'
@@ -5,8 +6,10 @@ import { env } from '../config/env.js'
 import * as adminRepo from '../repositories/adminRepository.js'
 import * as catalogRepo from '../repositories/catalogRepository.js'
 import * as inquiryRepo from '../repositories/inquiryRepository.js'
+import { detectImageExtension } from '../middlewares/upload.js'
 import { ApiError } from '../utils/ApiError.js'
 import { hashPassword, verifyPassword } from '../utils/password.js'
+import { SITE_SETTING_SCHEMAS } from '../validators/adminValidator.js'
 import { deleteFromCloudinary, isCloudinaryEnabled, uploadBufferToCloudinary } from './cloudinaryService.js'
 import { clearDemoInquiries, seedDemoInquiries } from '../../database/demoInquiries.js'
 
@@ -27,9 +30,11 @@ export async function login(email, password) {
 
   const userId = String(user._id)
   await adminRepo.touchAdminLastLogin(userId)
-  const token = jwt.sign({ sub: userId, email: user.email, role: user.role }, env.jwtSecret, {
-    expiresIn: env.jwtExpiresIn,
-  })
+  const token = jwt.sign(
+    { sub: userId, email: user.email, role: user.role, tv: user.tokenVersion ?? 0 },
+    env.jwtSecret,
+    { expiresIn: env.jwtExpiresIn },
+  )
 
   return {
     token,
@@ -57,7 +62,13 @@ export async function changePassword(adminId, currentPassword, newPassword) {
     throw ApiError.badRequest('Current password is incorrect')
   }
   await adminRepo.updateAdminPassword(adminId, hashPassword(newPassword))
-  return { updated: true }
+  const nextTv = (user.tokenVersion ?? 0) + 1
+  const token = env.jwtSecret
+    ? jwt.sign({ sub: String(user._id), email: user.email, role: user.role, tv: nextTv }, env.jwtSecret, {
+        expiresIn: env.jwtExpiresIn,
+      })
+    : undefined
+  return { updated: true, ...(token ? { token } : {}) }
 }
 
 // ---------- Admin Users RBAC ----------
@@ -213,9 +224,16 @@ export async function createDestination(data) {
 }
 
 export async function updateDestination(id, data) {
-  const ok = await adminRepo.updateDestination(id, data)
-  if (!ok) throw ApiError.notFound('Destination not found')
-  return { id, ...data }
+  try {
+    const ok = await adminRepo.updateDestination(id, data)
+    if (!ok) throw ApiError.notFound('Destination not found')
+    return { id, ...data }
+  } catch (err) {
+    if (isDupKey(err)) {
+      throw ApiError.conflict(`Destination "${data.name}" already exists in ${data.region}`)
+    }
+    throw err
+  }
 }
 
 export async function deleteDestination(id) {
@@ -299,9 +317,16 @@ export async function createExperience(data) {
 }
 
 export async function updateExperience(id, data) {
-  const ok = await adminRepo.updateExperience(id, data)
-  if (!ok) throw ApiError.notFound('Experience not found')
-  return { id, ...data }
+  try {
+    const ok = await adminRepo.updateExperience(id, data)
+    if (!ok) throw ApiError.notFound('Experience not found')
+    return { id, ...data }
+  } catch (err) {
+    if (isDupKey(err)) {
+      throw ApiError.conflict('Experience with this title already exists in category')
+    }
+    throw err
+  }
 }
 
 export async function deleteExperience(id) {
@@ -346,9 +371,16 @@ export async function createPartnerProject(data) {
 }
 
 export async function updatePartnerProject(id, data) {
-  const ok = await adminRepo.updatePartnerProject(id, data)
-  if (!ok) throw ApiError.notFound('Partner project not found')
-  return { id, ...data }
+  try {
+    const ok = await adminRepo.updatePartnerProject(id, data)
+    if (!ok) throw ApiError.notFound('Partner project not found')
+    return { id, ...data }
+  } catch (err) {
+    if (isDupKey(err)) {
+      throw ApiError.conflict('A partner project with this image already exists')
+    }
+    throw err
+  }
 }
 
 export async function deletePartnerProject(id) {
@@ -372,7 +404,16 @@ export async function updateSiteSetting(key, value) {
   if (!ALLOWED_SETTING_KEYS.has(key)) {
     throw ApiError.badRequest(`Unsupported site setting key: ${key}`)
   }
-  return adminRepo.updateSiteSetting(key, value)
+  const schema = SITE_SETTING_SCHEMAS[key]
+  const parsed = schema.safeParse(value)
+  if (!parsed.success) {
+    const details = parsed.error.issues.map((issue) => ({
+      field: issue.path.join('.') || 'value',
+      message: issue.message,
+    }))
+    throw new ApiError(400, 'VALIDATION_ERROR', `Invalid setting payload for "${key}"`, details)
+  }
+  return adminRepo.updateSiteSetting(key, parsed.data)
 }
 
 // ---------- Media Library ----------
@@ -381,8 +422,12 @@ export async function listMedia() {
 }
 
 export async function saveUploadedMedia(file, adminId) {
-  if (!file) throw ApiError.badRequest('No image file uploaded')
-  if (isCloudinaryEnabled() && file.buffer) {
+  if (!file || !file.buffer) throw ApiError.badRequest('No image file uploaded')
+  const ext = detectImageExtension(file.buffer)
+  if (!ext) {
+    throw ApiError.badRequest('Invalid or unsupported image file signature')
+  }
+  if (isCloudinaryEnabled()) {
     const uploaded = await uploadBufferToCloudinary(file.buffer, file.originalname)
     return adminRepo.createMediaFile({
       filename: uploaded.publicId,
@@ -394,15 +439,24 @@ export async function saveUploadedMedia(file, adminId) {
       uploadedBy: adminId || null,
     })
   }
-  return adminRepo.createMediaFile({
-    filename: file.filename,
-    originalName: file.originalname,
-    mimeType: file.mimetype,
-    sizeBytes: file.size,
-    url: `/uploads/${file.filename}`,
-    publicId: null,
-    uploadedBy: adminId || null,
-  })
+  fs.mkdirSync(env.uploadsDir, { recursive: true })
+  const filename = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`
+  const filePath = path.join(env.uploadsDir, filename)
+  fs.writeFileSync(filePath, file.buffer)
+  try {
+    return await adminRepo.createMediaFile({
+      filename,
+      originalName: file.originalname,
+      mimeType: file.mimetype,
+      sizeBytes: file.size,
+      url: `/uploads/${filename}`,
+      publicId: null,
+      uploadedBy: adminId || null,
+    })
+  } catch (err) {
+    if (fs.existsSync(filePath)) fs.unlinkSync(filePath)
+    throw err
+  }
 }
 
 export async function deleteMedia(id) {

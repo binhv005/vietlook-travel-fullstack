@@ -11,6 +11,7 @@ const EMPTY_POST = {
   slug: '',
   title: '',
   date: new Date().toISOString().slice(0, 10),
+  lang: 'en',
   categoriesText: 'Blog',
   topics: ['north'],
   img: '/img/tour/ha-long.webp',
@@ -81,6 +82,7 @@ export default function PostsPage() {
         slug: p.slug,
         title: p.title || '',
         date: p.date || '',
+        lang: p.lang || 'en',
         categoriesText: (p.categories || []).join(', '),
         topics: p.topics || [],
         img: p.img || '',
@@ -108,6 +110,7 @@ export default function PostsPage() {
       slug: form.slug.trim(),
       title: form.title.trim(),
       date: form.date.trim() || null,
+      lang: form.lang || 'en',
       categories: form.categoriesText.split(',').map((s) => s.trim()).filter(Boolean),
       topics: form.topics,
       img: form.img.trim() || null,
@@ -229,7 +232,16 @@ export default function PostsPage() {
             />
           </label>
           <label><span className="label">Slug URL *</span><input required disabled={Boolean(editingSlug)} className="field disabled:bg-slate-100" value={form.slug} onChange={(e) => setForm((f) => ({ ...f, slug: e.target.value }))} /></label>
-          <label><span className="label">Ngày đăng (YYYY-MM-DD)</span><input type="date" className="field" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} /></label>
+          <div className="grid grid-cols-2 gap-3">
+            <label><span className="label">Ngày đăng (YYYY-MM-DD)</span><input type="date" className="field" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} /></label>
+            <label>
+              <span className="label">Ngôn ngữ</span>
+              <select className="field" value={form.lang} onChange={(e) => setForm((f) => ({ ...f, lang: e.target.value }))}>
+                <option value="en">English (en)</option>
+                <option value="zh">中文 (zh)</option>
+              </select>
+            </label>
+          </div>
           <label className="sm:col-span-2"><span className="label">Categories (phân cách dấu phẩy — bỏ "Blog" để hiển thị ở mục News Trang chủ)</span><input className="field" value={form.categoriesText} onChange={(e) => setForm((f) => ({ ...f, categoriesText: e.target.value }))} placeholder="News" /></label>
           <div className="sm:col-span-2">
             <span className="label">Chủ đề (Topics)</span>

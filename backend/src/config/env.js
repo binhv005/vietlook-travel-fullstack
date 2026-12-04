@@ -42,4 +42,5 @@ export const env = {
   },
   rateLimitWindowMs: Number(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000,
   rateLimitMax: Number(process.env.RATE_LIMIT_MAX) || 30,
+  rateLimitLoginMax: Number(process.env.RATE_LIMIT_LOGIN_MAX) || 10,
 }

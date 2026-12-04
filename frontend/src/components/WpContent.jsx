@@ -1,4 +1,10 @@
 import { useMemo } from 'react'
+import DOMPurify from 'dompurify'
+
+const SANITIZE_CFG = {
+  FORBID_TAGS: ['script', 'style', 'iframe', 'object', 'embed', 'svg', 'math', 'form', 'input'],
+  FORBID_ATTR: ['style'],
+}
 
 // Khối chỉ chứa ảnh (không có chữ): <p>/<div>/<figure> gồm <img>, có thể bọc trong <a>.
 const isImageBlock = (el) =>
@@ -14,7 +20,8 @@ const isBoldHead = (el) => {
 // Inclusion/Exclusion thành 2 cột, bọc bảng. Trả về { html, headings, words }.
 export function prepareContent(html) {
   if (!html || typeof DOMParser === 'undefined') return { html, headings: [], words: 0 }
-  const doc = new DOMParser().parseFromString(html, 'text/html')
+  const cleanHtml = DOMPurify.sanitize(html, SANITIZE_CFG)
+  const doc = new DOMParser().parseFromString(cleanHtml, 'text/html')
   const body = doc.body
   const headings = []
   body.querySelectorAll('h2, h3, p').forEach((el) => {
@@ -82,12 +89,12 @@ export function prepareContent(html) {
       if (cell.textContent.trim().length <= 14) cell.classList.add('nowrap')
     })
   })
-  return { html: body.innerHTML, headings, words }
+  return { html: DOMPurify.sanitize(body.innerHTML, SANITIZE_CFG), headings, words }
 }
 
 // Nội dung nhập từ vietlooktravel.com (đã lọc thẻ/thuộc tính không an toàn khi nhập).
 // prepared: kết quả prepareContent đã tính sẵn ở trang cha (để dùng chung cho mục lục).
 export default function WpContent({ html, prepared }) {
-  const out = useMemo(() => prepared ?? prepareContent(html).html, [html, prepared])
+  const out = useMemo(() => DOMPurify.sanitize(prepared ?? prepareContent(html).html, SANITIZE_CFG), [html, prepared])
   return <div className="wp-content" dangerouslySetInnerHTML={{ __html: out }} />
 }

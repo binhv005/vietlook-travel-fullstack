@@ -10,6 +10,9 @@ export function clearApiCache() {
 
 export function buildApiUrl(path) {
   if (/^https?:\/\//.test(path)) return path
+  if (path === API_BASE_URL || path.startsWith(`${API_BASE_URL}/`) || path.startsWith(`${API_BASE_URL}?`)) {
+    return path
+  }
   const normalized = path.startsWith('/') ? path : `/${path}`
   return `${API_BASE_URL}${normalized}`
 }
@@ -17,12 +20,12 @@ export function buildApiUrl(path) {
 export async function apiFetch(path, options = {}) {
   const url = buildApiUrl(path)
   const response = await fetch(url, {
+    ...options,
     headers: {
       Accept: 'application/json',
       ...(options.body ? { 'Content-Type': 'application/json' } : {}),
       ...options.headers,
     },
-    ...options,
   })
 
   let payload = null
@@ -61,7 +64,7 @@ export function useApiQuery(path, { enabled = true } = {}) {
     }
     let alive = true
     setState(undefined)
-    apiFetch(url)
+    apiFetch(path)
       .then((res) => {
         cache.set(url, res)
         if (alive) setState(res)
@@ -72,7 +75,7 @@ export function useApiQuery(path, { enabled = true } = {}) {
     return () => {
       alive = false
     }
-  }, [url])
+  }, [path, url])
 
   return state
 }

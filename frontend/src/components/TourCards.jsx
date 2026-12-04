@@ -26,8 +26,9 @@ const Check = () => <Icon name="check" size={16} stroke={2.2} className="mt-0.5 
 // Thẻ tour nổi bật – Link 1 ("Classic Vietnam: Hanoi to the Mekong").
 export function FeaturedTour({ p }) {
   const { t } = useLang()
-  const pct = saving(p)
   const tr = useTr()
+  if (!p) return null
+  const pct = saving(p)
   return (
     <article className="l1-card group grid overflow-hidden font-l1 transition duration-300 hover:shadow-xl md:grid-cols-[1.15fr_1fr]">
       <Link to={`/tours/${p.id}`} className="relative block aspect-[3/2] overflow-hidden md:aspect-auto md:min-h-full">

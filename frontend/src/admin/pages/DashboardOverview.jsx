@@ -12,6 +12,7 @@ import {
   Trash2,
   TrendingUp,
 } from 'lucide-react'
+import { useAdminAuth } from '../AdminAuthContext'
 import { adminFetch } from '../adminApi'
 import { StatusBadge, TableState } from '../AdminUi'
 
@@ -26,6 +27,8 @@ const TYPE_LABELS = {
 export default function DashboardOverview() {
   const outletContext = useOutletContext()
   const showToast = outletContext?.showToast
+  const { user } = useAdminAuth()
+  const isSuper = user?.role === 'super_admin'
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -86,7 +89,7 @@ export default function DashboardOverview() {
   const demoCount = counts.demoInquiries ?? 0
 
   const kpis = [
-    { label: 'Yêu cầu mới', value: counts.inquiriesNew, sub: `Tổng ${counts.inquiriesTotal} yêu cầu`, tone: 'text-[#0f5ea8]', iconBg: 'bg-[#eef6fd] text-[#0f5ea8]', icon: Inbox, to: '/admin/inquiries' },
+    { label: 'Yêu cầu mới', value: counts.inquiriesNew, sub: `Tổng ${counts.inquiriesTotal} yêu cầu`, tone: 'text-[#0f5ea8]', iconBg: 'bg-[#eef6fd] text-[#0f5ea8]', icon: Inbox, to: isSuper ? '/admin/inquiries' : '/admin' },
     { label: 'Tour & Trải nghiệm', value: counts.tours, sub: `+ ${counts.carRoutes} tuyến xe · ${counts.packages} gói nổi bật`, tone: 'text-ink', iconBg: 'bg-slate-100 text-slate-700', icon: Map, to: '/admin/tours' },
     { label: 'Bài viết Travel Guide', value: counts.posts, sub: `${counts.destinations} điểm đến chính`, tone: 'text-ink', iconBg: 'bg-amber-50 text-amber-700', icon: FileText, to: '/admin/posts' },
     { label: 'Đánh giá hiển thị', value: counts.reviewsPublished, sub: `Tổng ${counts.reviewsTotal} đánh giá · ${counts.pendingPolicies} chính sách chờ`, tone: 'text-emerald-700', iconBg: 'bg-emerald-50 text-emerald-700', icon: Star, to: '/admin/reviews' },
@@ -94,8 +97,9 @@ export default function DashboardOverview() {
 
   return (
     <div className="space-y-6">
-      {/* Demo Data Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white px-5 py-3.5">
+      {/* Demo Data Toolbar (super_admin only) */}
+      {isSuper && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white px-5 py-3.5">
         <div className="flex items-center gap-3">
           <span className="grid size-9 place-items-center rounded-xl bg-[#eef6fd] text-[#0f5ea8]">
             <Database className="size-4" aria-hidden="true" />
@@ -141,6 +145,7 @@ export default function DashboardOverview() {
           )}
         </div>
       </div>
+      )}
 
       {/* KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -221,47 +226,49 @@ export default function DashboardOverview() {
         </section>
       </div>
 
-      {/* Recent Inquiries */}
-      <section className="rounded-2xl border border-line bg-white p-5">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-sm font-bold text-ink">Yêu cầu gần đây</h2>
-          <Link to="/admin/inquiries" className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline">
-            Xem tất cả
-            <ArrowRight className="size-3.5" aria-hidden="true" />
-          </Link>
-        </div>
-        {recentInquiries.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted">Chưa có yêu cầu nào được gửi từ khách hàng.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-line text-xs uppercase text-muted">
-                  <th className="py-2.5 pr-4">Mã tham chiếu</th>
-                  <th className="py-2.5 pr-4">Loại</th>
-                  <th className="py-2.5 pr-4">Khách hàng</th>
-                  <th className="py-2.5 pr-4">Trạng thái</th>
-                  <th className="py-2.5">Thời gian</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {recentInquiries.map((inq) => (
-                  <tr key={inq.referenceCode} className="hover:bg-slate-50">
-                    <td className="py-2.5 pr-4 font-mono text-xs font-semibold text-brand">{inq.referenceCode}</td>
-                    <td className="py-2.5 pr-4 text-xs">{TYPE_LABELS[inq.type] || inq.type}</td>
-                    <td className="py-2.5 pr-4">
-                      <p className="font-medium text-ink">{inq.fullName || '—'}</p>
-                      <p className="text-xs text-muted">{inq.email || inq.preferredContact || '—'}</p>
-                    </td>
-                    <td className="py-2.5 pr-4"><StatusBadge value={inq.status} /></td>
-                    <td className="py-2.5 text-xs text-muted">{new Date(inq.createdAt).toLocaleString('vi-VN')}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      {/* Recent Inquiries (super_admin only — contains PII) */}
+      {isSuper && (
+        <section className="rounded-2xl border border-line bg-white p-5">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-sm font-bold text-ink">Yêu cầu gần đây</h2>
+            <Link to="/admin/inquiries" className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline">
+              Xem tất cả
+              <ArrowRight className="size-3.5" aria-hidden="true" />
+            </Link>
           </div>
-        )}
-      </section>
+          {recentInquiries.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted">Chưa có yêu cầu nào được gửi từ khách hàng.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-line text-xs uppercase text-muted">
+                    <th className="py-2.5 pr-4">Mã tham chiếu</th>
+                    <th className="py-2.5 pr-4">Loại</th>
+                    <th className="py-2.5 pr-4">Khách hàng</th>
+                    <th className="py-2.5 pr-4">Trạng thái</th>
+                    <th className="py-2.5">Thời gian</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {recentInquiries.map((inq) => (
+                    <tr key={inq.referenceCode} className="hover:bg-slate-50">
+                      <td className="py-2.5 pr-4 font-mono text-xs font-semibold text-brand">{inq.referenceCode}</td>
+                      <td className="py-2.5 pr-4 text-xs">{TYPE_LABELS[inq.type] || inq.type}</td>
+                      <td className="py-2.5 pr-4">
+                        <p className="font-medium text-ink">{inq.fullName || '—'}</p>
+                        <p className="text-xs text-muted">{inq.email || inq.preferredContact || '—'}</p>
+                      </td>
+                      <td className="py-2.5 pr-4"><StatusBadge value={inq.status} /></td>
+                      <td className="py-2.5 text-xs text-muted">{new Date(inq.createdAt).toLocaleString('vi-VN')}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
     </div>
   )
 }

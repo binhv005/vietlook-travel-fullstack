@@ -25,7 +25,14 @@ export default function AdminRoutes() {
           }
         >
           <Route index element={<DashboardOverview />} />
-          <Route path="inquiries" element={<InquiriesPage />} />
+          <Route
+            path="inquiries"
+            element={
+              <RequireSuperAdmin>
+                <InquiriesPage />
+              </RequireSuperAdmin>
+            }
+          />
           <Route path="tours" element={<ToursPage />} />
           <Route path="packages" element={<PackagesPage />} />
           <Route path="posts" element={<PostsPage />} />

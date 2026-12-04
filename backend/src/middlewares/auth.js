@@ -30,10 +30,13 @@ export const requireAdminAuth = async (req, _res, next) => {
   }
 
   try {
-    const payload = jwt.verify(token, env.jwtSecret)
-    const user = await AdminUser.findById(payload.sub).select('email name role isActive').lean()
+    const payload = jwt.verify(token, env.jwtSecret, { algorithms: ['HS256'] })
+    const user = await AdminUser.findById(payload.sub).select('email name role isActive tokenVersion').lean()
     if (!user || !user.isActive) {
       return next(ApiError.unauthorized('Account is inactive or no longer exists'))
+    }
+    if ((payload.tv ?? 0) !== (user.tokenVersion ?? 0)) {
+      return next(ApiError.unauthorized('Session invalidated. Please sign in again.'))
     }
     req.adminUser = {
       id: String(user._id),

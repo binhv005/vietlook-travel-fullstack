@@ -6,6 +6,7 @@ export const toursQuerySchema = z.object({
   region: z.string().trim().max(60).optional().default(''),
   dest: z.string().trim().max(500).optional().default(''),
   len: z.string().trim().max(40).optional().default(''),
+  style: z.string().trim().max(40).optional().default(''),
   lang: z.string().trim().max(10).optional().default('en'),
   page: z.coerce.number().int().min(1).max(1000).optional().default(1),
   limit: z.coerce.number().int().min(1).max(500).optional().default(24),

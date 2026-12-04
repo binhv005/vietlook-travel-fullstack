@@ -35,7 +35,9 @@ export default function Hero() {
   const [active, setActive] = useState(0)
   // Số slide đã gắn ảnh: tăng dần theo slide đang xem (+1 để ảnh kế tải trước), không giảm lại khi quay vòng
   const [reach, setReach] = useState(1)
-  if (active + 1 > reach) setReach(active + 1)
+  useEffect(() => {
+    setReach((r) => Math.max(r, active + 1))
+  }, [active])
   const [form, setForm] = useState({ q: '', where: '', len: '', style: '' })
   // Màn ≥ 768px: ảnh ngang theo srcset; mobile: bản cắt dọc
   const [wide, setWide] = useState(() => window.innerWidth >= 768)
@@ -57,6 +59,7 @@ export default function Hero() {
     const q = new URLSearchParams()
     if (form.len) q.set('len', form.len)
     if (form.where) q.set('region', form.where)
+    if (form.style) q.set('style', form.style)
     if (form.q) q.set('q', form.q)
     navigate(`/tours${q.size ? `?${q}` : ''}`)
   }

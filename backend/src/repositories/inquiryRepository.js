@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 import { Inquiry } from '../models/index.js'
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 const generateReferenceCode = () => {
@@ -68,7 +69,7 @@ export async function createCarQuoteInquiry(data, resolvedRefs) {
     type: 'car-quote',
     status: 'new',
     fullName: data.name || null,
-    email: data.email || (data.contact && data.contact.includes('@') ? data.contact : null),
+    email: data.email || (data.contact && EMAIL_RE.test(data.contact.trim()) ? data.contact.trim() : null),
     phone: null,
     preferredContact: data.contact || data.email,
     uiLang: data.uiLang || 'en',

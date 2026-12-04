@@ -37,6 +37,36 @@ export function errorHandler(err, _req, res, _next) {
     })
   }
 
+  if (err?.code === 11000) {
+    return res.status(409).json({
+      success: false,
+      error: {
+        code: 'CONFLICT',
+        message: 'A record with the same unique key already exists',
+      },
+    })
+  }
+
+  if (err?.name === 'CastError') {
+    return res.status(400).json({
+      success: false,
+      error: {
+        code: 'BAD_REQUEST',
+        message: 'Invalid identifier format',
+      },
+    })
+  }
+
+  if (err?.name === 'ValidationError') {
+    return res.status(400).json({
+      success: false,
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: err.message || 'Invalid data provided',
+      },
+    })
+  }
+
   if (!env.isProd && env.nodeEnv !== 'test') {
     console.error('[Error]', err)
   }

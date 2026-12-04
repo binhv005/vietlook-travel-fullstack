@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
+import { useAdminAuth } from '../AdminAuthContext'
 import { useCatalog } from '../../context/CatalogContext'
 import { adminFetch, uploadAdminMedia } from '../adminApi'
 import { ConfirmModal, Modal, StatusBadge, TableState } from '../AdminUi'
@@ -7,8 +8,10 @@ import { cdn } from '../../img'
 
 export default function SettingsPoliciesPage() {
   const { showToast } = useOutletContext()
+  const { user } = useAdminAuth()
+  const isSuper = user?.role === 'super_admin'
   const { refresh: refreshCatalog } = useCatalog()
-  const [tab, setTab] = useState('contact')
+  const [tab, setTab] = useState(isSuper ? 'contact' : 'media')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -27,24 +30,29 @@ export default function SettingsPoliciesPage() {
     setLoading(true)
     setError('')
     try {
-      const [cfgRes, polRes, medRes] = await Promise.all([
-        adminFetch('/admin/site-settings'),
-        adminFetch('/admin/policies'),
-        adminFetch('/admin/media'),
-      ])
-      const cfg = cfgRes.data || {}
-      setContact(cfg.contact || {})
-      setRatings(cfg.ratings || [])
-      setOtherLoc(cfg.otherLocations || { count: 32, avatars: [] })
-      setHeroSlides(cfg.heroSlides || [])
-      setPolicies(polRes.data || [])
-      setMedia(medRes.data || [])
+      if (isSuper) {
+        const [cfgRes, polRes, medRes] = await Promise.all([
+          adminFetch('/admin/site-settings'),
+          adminFetch('/admin/policies'),
+          adminFetch('/admin/media'),
+        ])
+        const cfg = cfgRes.data || {}
+        setContact(cfg.contact || {})
+        setRatings(cfg.ratings || [])
+        setOtherLoc(cfg.otherLocations || { count: 32, avatars: [] })
+        setHeroSlides(cfg.heroSlides || [])
+        setPolicies(polRes.data || [])
+        setMedia(medRes.data || [])
+      } else {
+        const medRes = await adminFetch('/admin/media')
+        setMedia(medRes.data || [])
+      }
     } catch (err) {
       setError(err.message)
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [isSuper])
 
   useEffect(() => {
     load()
@@ -122,9 +130,13 @@ export default function SettingsPoliciesPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2 rounded-2xl border border-line bg-white p-3">
         {[
-          ['contact', 'Thông tin & Pháp nhân'],
-          ['brand', 'Ratings & Hero Slides'],
-          ['policies', `Chính sách pháp lý (${policies.length})`],
+          ...(isSuper
+            ? [
+                ['contact', 'Thông tin & Pháp nhân'],
+                ['brand', 'Ratings & Hero Slides'],
+                ['policies', `Chính sách pháp lý (${policies.length})`],
+              ]
+            : []),
           ['media', `Thư viện Media (${media.length})`],
         ].map(([k, label]) => (
           <button key={k} type="button" onClick={() => setTab(k)} className={`rounded-xl px-4 py-2 text-xs font-semibold sm:text-sm ${tab === k ? 'bg-[#0f5ea8] text-white' : 'text-ink hover:bg-slate-100'}`}>
@@ -150,6 +162,10 @@ export default function SettingsPoliciesPage() {
             <div className="grid grid-cols-2 gap-3">
               <label><span className="label">Hotline</span><input className="field" value={contact.phone || ''} onChange={(e) => setContact((c) => ({ ...c, phone: e.target.value }))} /></label>
               <label><span className="label">Email</span><input type="email" className="field" value={contact.email || ''} onChange={(e) => setContact((c) => ({ ...c, email: e.target.value }))} /></label>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <label><span className="label">Link gọi điện (tel:...)</span><input className="field" value={contact.phoneHref || ''} onChange={(e) => setContact((c) => ({ ...c, phoneHref: e.target.value }))} placeholder="tel:+84983393588" /></label>
+              <label><span className="label">Link WhatsApp</span><input className="field" value={contact.whatsapp || ''} onChange={(e) => setContact((c) => ({ ...c, whatsapp: e.target.value }))} placeholder="https://wa.me/84983393588" /></label>
             </div>
             <label><span className="label">Địa chỉ văn phòng</span><input className="field" value={contact.address || ''} onChange={(e) => setContact((c) => ({ ...c, address: e.target.value }))} /></label>
             <label><span className="label">Mã số doanh nghiệp (Business No.)</span><input className="field" value={contact.businessNo || ''} onChange={(e) => setContact((c) => ({ ...c, businessNo: e.target.value }))} /></label>
@@ -208,10 +224,19 @@ export default function SettingsPoliciesPage() {
           </section>
 
           <section className="space-y-4 rounded-2xl border border-line bg-white p-6">
-            <h2 className="font-bold text-ink">Hero Slides trang chủ ({heroSlides.length} ảnh)</h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-bold text-ink">Hero Slides trang chủ ({heroSlides.length} ảnh)</h2>
+              <button
+                type="button"
+                onClick={() => setHeroSlides((arr) => [...arr, { place: '', img: '/img/tour/ha-long.webp', region: 'north' }])}
+                className="rounded-lg border border-brand px-3 py-1 text-xs font-semibold text-brand hover:bg-brand-light"
+              >
+                + Thêm Slide
+              </button>
+            </div>
             <div className="space-y-3">
               {heroSlides.map((s, idx) => (
-                <div key={idx} className="grid grid-cols-[1fr_1fr_100px] gap-2">
+                <div key={idx} className="grid grid-cols-[1fr_1fr_95px_auto] gap-2">
                   <input className="field !py-1.5 !text-xs" value={s.place} onChange={(e) => setHeroSlides((arr) => arr.map((x, i) => (i === idx ? { ...x, place: e.target.value } : x)))} placeholder="Place" />
                   <input className="field !py-1.5 !text-xs" value={s.img} onChange={(e) => setHeroSlides((arr) => arr.map((x, i) => (i === idx ? { ...x, img: e.target.value } : x)))} placeholder="/img/tour/..." />
                   <select className="field !py-1.5 !text-xs" value={s.region} onChange={(e) => setHeroSlides((arr) => arr.map((x, i) => (i === idx ? { ...x, region: e.target.value } : x)))}>
@@ -219,6 +244,15 @@ export default function SettingsPoliciesPage() {
                     <option value="central">central</option>
                     <option value="south">south</option>
                   </select>
+                  <button
+                    type="button"
+                    disabled={heroSlides.length <= 1}
+                    onClick={() => setHeroSlides((arr) => arr.filter((_, i) => i !== idx))}
+                    className="rounded-lg border border-red-200 px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-40"
+                    title="Xóa slide"
+                  >
+                    Xóa
+                  </button>
                 </div>
               ))}
             </div>

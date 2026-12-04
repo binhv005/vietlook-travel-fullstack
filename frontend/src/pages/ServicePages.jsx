@@ -127,11 +127,11 @@ export function CarCity() {
             <label><span className="label">{cc.from}</span><input className="field" name="pickup" defaultValue={tab === 0 ? c.airport : name} /></label>
             <label><span className="label">{cc.to}</span><input className="field" name="dropoff" /></label>
             <label><span className="label">{cc.time}</span><input className="field" type="datetime-local" name="date" /></label>
-            <label><span className="label">{cc.pax}</span><input className="field" type="number" min="1" defaultValue="2" name="pax" /></label>
+            <label><span className="label">{cc.pax}</span><input className="field" type="number" min="1" max="200" defaultValue="2" name="pax" /></label>
             <label className="sm:col-span-2"><span className="label">{cc.vehicle}</span>
               <select className="field" name="vehicle">{VEHICLES.map((v) => <option key={v.key} value={v.name}>{tr(v.name)} · {v.seats} {t.car.seats} · {v.models}</option>)}</select>
             </label>
-            <label className="sm:col-span-2"><span className="label">{cc.contact} *</span><input className="field" required name="contact" autoComplete="email" /></label>
+            <label className="sm:col-span-2"><span className="label">{cc.contact} *</span><input className="field" required minLength={4} maxLength={160} name="contact" autoComplete="email" /></label>
           </div>
           <p className="mt-4 text-sm font-semibold text-brand">{cc.note}</p>
           <p className="mt-1 text-sm text-muted">{cc.reply}</p>
@@ -145,6 +145,8 @@ export function CarCity() {
           <CenterHead eyebrow={cc.routesSub.replace('{n}', res ? routes.length : '…')} title={cc.routesTitle.replace('{city}', name)} />
           {res === undefined ? (
             <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3"><CardSkeleton /></div>
+          ) : routes.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted">{t.pkg.empty}</p>
           ) : (
             <CardRail items={routes} />
           )}
@@ -414,14 +416,30 @@ export function VisaPage() {
   const AIRPORTS = ftRes && ftRes.data ? ftRes.data.airports : DEFAULT_AIRPORTS
   const FAST_TRACK = ftRes && ftRes.data ? ftRes.data.packages : DEFAULT_FAST_TRACK
   const [airport, setAirport] = useState('SGN')
+  const [formAirport, setFormAirport] = useState('SGN')
   const col = (code) => (code === airport ? '' : 'max-md:hidden')
   const [params] = useSearchParams()
   const [group, setGroup] = useState('arrival')
   const [pkg, setPkg] = useState(() => Number(params.get('pkg')) || 1)
   const other = lang === 'zh' ? 'en' : 'zh'
   const minPrice = (f) => Math.min(...Object.values(f.prices).filter(Boolean))
+  const handleFormAirportChange = (labelVal) => {
+    const codeMatch = labelVal.match(/^([A-Z]{3})\b/)
+    const nextCode = codeMatch ? codeMatch[1] : 'SGN'
+    setFormAirport(nextCode)
+    const cur = FAST_TRACK.find((f) => f.n === pkg)
+    if (!cur || cur.prices?.[nextCode] == null) {
+      const firstAvail = FAST_TRACK.find((f) => f.prices?.[nextCode] != null)
+      if (firstAvail) setPkg(firstAvail.n)
+    }
+  }
   const book = (n) => {
     setPkg(n)
+    const target = FAST_TRACK.find((f) => f.n === n)
+    if (target && target.prices?.[formAirport] == null) {
+      const availAirport = AIRPORTS.find((a) => target.prices?.[a.code] != null)
+      if (availAirport) setFormAirport(availAirport.code)
+    }
     document.getElementById('visa-form')?.scrollIntoView({ behavior: 'smooth' })
   }
 
@@ -547,17 +565,36 @@ export function VisaPage() {
             <p className="mt-4 text-lg text-white/80">{t.visa.sub}</p>
           </div>
           <form onSubmit={submit} data-form="fast-track" className="grid gap-4 rounded-2xl bg-white p-6 text-ink shadow-2xl sm:grid-cols-2 md:p-8">
-            <label><span className="label">{t.form.name} *</span><input className="field" required name="name" autoComplete="name" /></label>
-            <label><span className="label">{t.form.email} *</span><input className="field" required type="email" name="email" autoComplete="email" /></label>
-            <label><span className="label">{pg.nationality} *</span><input className="field" required name="nationality" /></label>
-            <label><span className="label">{pg.pax}</span><input className="field" type="number" min="1" defaultValue="1" name="pax" /></label>
+            <label><span className="label">{t.form.name} *</span><input className="field" required minLength={2} maxLength={120} name="name" autoComplete="name" /></label>
+            <label><span className="label">{t.form.email} *</span><input className="field" required type="email" maxLength={160} name="email" autoComplete="email" /></label>
+            <label><span className="label">{pg.nationality} *</span><input className="field" required minLength={2} maxLength={80} name="nationality" /></label>
+            <label><span className="label">{pg.pax}</span><input className="field" type="number" min="1" max="100" defaultValue="1" name="pax" /></label>
             <label><span className="label">{pg.date}</span><input className="field" type="date" name="date" /></label>
             <label><span className="label">{pg.airport}</span>
-              <select className="field" name="airport">{AIRPORTS.map((a) => <option key={a.code}>{a.code} – {a.name}</option>)}</select>
+              <select
+                className="field"
+                name="airport"
+                value={(() => {
+                  const found = AIRPORTS.find((a) => a.code === formAirport) || AIRPORTS[0]
+                  return found ? `${found.code} – ${found.name}` : ''
+                })()}
+                onChange={(e) => handleFormAirportChange(e.target.value)}
+              >
+                {AIRPORTS.map((a) => <option key={a.code} value={`${a.code} – ${a.name}`}>{a.code} – {a.name}</option>)}
+              </select>
             </label>
-            <label><span className="label">{pg.flight}</span><input className="field" name="flight" placeholder="VN123" /></label>
+            <label><span className="label">{pg.flight}</span><input className="field" maxLength={30} name="flight" placeholder="VN123" /></label>
             <label><span className="label">{pg.pkg}</span>
-              <select className="field" name="package" value={pkg} onChange={(e) => setPkg(Number(e.target.value))}>{FAST_TRACK.map((f) => <option key={f.n} value={f.n}>{f.n}. {f[lang]}</option>)}</select>
+              <select className="field" name="package" value={pkg} onChange={(e) => setPkg(Number(e.target.value))}>
+                {FAST_TRACK.map((f) => {
+                  const offered = f.prices?.[formAirport] != null
+                  return (
+                    <option key={f.n} value={f.n} disabled={!offered}>
+                      {f.n}. {f[lang]}{!offered ? ` (${t.visa.na})` : ''}
+                    </option>
+                  )
+                })}
+              </select>
             </label>
             <FormStatus error={submit.error} className="sm:col-span-2" />
             <div className="sm:col-span-2"><button type="submit" disabled={submit.submitting} className="btn btn-accent w-full disabled:opacity-60 sm:w-auto">{submit.submitting ? t.api.sending : t.visa.cta} <Icon name="send" size={16} /></button></div>

@@ -1,5 +1,7 @@
+import { useMemo } from 'react'
 import { useLang } from '../i18n'
 import { usePageTitle, useThankYouSubmit } from '../hooks'
+import { useCatalog } from '../context/CatalogContext'
 import { formatPrice, useApiQuery } from '../services/api'
 import FormStatus from '../components/FormStatus'
 import { PageHero } from '../components/Layout'
@@ -28,6 +30,7 @@ function InfoList({ title, items, icon = 'check', tone = 'text-brand' }) {
 // Trang chi tiết tour lấy từ Backend API (/api/tours/:id).
 export default function RealTour({ id }) {
   const { t } = useLang()
+  const { contact: CONTACT } = useCatalog()
   const d = t.detail
   const rt = t.realTour
   const res = useApiQuery(`/tours/${encodeURIComponent(id)}`)
@@ -37,6 +40,11 @@ export default function RealTour({ id }) {
   usePageTitle(
     tour ? `${tour.title} | Vietlook Travel` : tour === false ? t.meta.notFound : t.meta.tours,
     tour ? { desc: tour.summary || tour.title, image: tour.img || undefined } : undefined,
+  )
+  const tourHtml = tour?.html || ''
+  const htmlText = useMemo(
+    () => (typeof DOMParser === 'undefined' ? '' : norm(new DOMParser().parseFromString(tourHtml, 'text/html').body.textContent)),
+    [tourHtml],
   )
 
   if (tour === false) return <NotFound />
@@ -54,7 +62,6 @@ export default function RealTour({ id }) {
   const h2 = 'mt-12 mb-4 font-serif text-2xl font-bold text-ink md:text-3xl'
   // Khung Included / Not included / Children / Cancellation được bóc ra từ chính nội dung gốc (tour.html):
   // nếu nội dung gốc đã hiển thị danh sách đó thì ẩn khung để không lặp 2 lần.
-  const htmlText = norm(new DOMParser().parseFromString(tour.html || '', 'text/html').body.textContent)
   const dedupe = (items) => (items?.length && htmlText.includes(norm(items[0]).slice(0, 40)) ? null : items)
 
   return (
@@ -108,15 +115,15 @@ export default function RealTour({ id }) {
           <h3 className="mt-3 font-serif text-2xl font-bold">{rt.enquireTitle}</h3>
           <p className="mt-1 text-sm text-muted">{d.bookSub}</p>
           <form className="mt-4 grid gap-3" onSubmit={submit} data-form="booking">
-            <label><span className="label">{t.form.name} *</span><input className="field" required name="name" autoComplete="name" /></label>
-            <label><span className="label">{t.form.email} *</span><input className="field" required type="email" name="email" autoComplete="email" /></label>
+            <label><span className="label">{t.form.name} *</span><input className="field" required minLength={2} maxLength={120} name="name" autoComplete="name" /></label>
+            <label><span className="label">{t.form.email} *</span><input className="field" required type="email" maxLength={160} name="email" autoComplete="email" /></label>
             <label><span className="label">{d.date}</span><input className="field" type="date" name="date" /></label>
-            <label><span className="label">{d.pax}</span><input className="field" type="number" min="1" defaultValue="2" name="pax" /></label>
-            <input type="hidden" name="tour" value={tour.code || tour.id} />
+            <label><span className="label">{d.pax}</span><input className="field" type="number" min="1" max="500" defaultValue="2" name="pax" /></label>
+            <input type="hidden" name="tour" value={tour.id} />
             <FormStatus error={submit.error} />
             <button type="submit" disabled={submit.submitting} className="btn btn-accent w-full disabled:opacity-60">{submit.submitting ? t.api.sending : d.send} <Icon name="send" size={16} /></button>
           </form>
-          <a className="btn btn-outline mt-3 w-full text-brand" href="https://wa.me/84983393588">{d.askQuestion}</a>
+          <a className="btn btn-outline mt-3 w-full text-brand" href={CONTACT.whatsapp}>{d.askQuestion}</a>
         </aside>
       </section>
 

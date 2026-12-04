@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useLang } from '../i18n'
 import { useTr } from '../loc'
@@ -67,13 +67,32 @@ export function Tours() {
   const lens = listParam(params, 'len').filter((k) => LEN[k])
   const regions = listParam(params, 'region').filter((k) => REGION_KEYS.includes(k))
   const dests = listParam(params, 'dest')
+  const style = (params.get('style') || '').trim()
   const q = (params.get('q') || '').trim()
+  const [searchInput, setSearchInput] = useState(q)
+
+  useEffect(() => {
+    setSearchInput(q)
+  }, [q])
+
+  useEffect(() => {
+    if (searchInput.trim() === q) return
+    const timer = setTimeout(() => {
+      const next = new URLSearchParams(params)
+      if (!searchInput.trim()) next.delete('q')
+      else next.set('q', searchInput.trim())
+      next.delete('page')
+      setParams(next, { replace: true })
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [searchInput, q, params, setParams])
 
   const apiQs = new URLSearchParams({ kind: 'inbound', page: String(page), limit: String(PAGE) })
   if (q) apiQs.set('q', q)
   if (regions.length) apiQs.set('region', regions.join(','))
   if (dests.length) apiQs.set('dest', dests.join(','))
   if (lens.length) apiQs.set('len', lens.join(','))
+  if (style) apiQs.set('style', style)
   const res = useApiQuery(`/tours?${apiQs.toString()}`)
 
   const setParam = (key, value) => {
@@ -85,6 +104,7 @@ export function Tours() {
   }
   const toggle = (key, list, value) => setParam(key, (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]).join(','))
   const reset = () => {
+    setSearchInput('')
     setParams(params.get('q') ? { q: params.get('q') } : {}, { replace: true })
   }
 
@@ -118,6 +138,17 @@ export function Tours() {
           <Check key={k} label={t.pkg[k]} count={facets.durations?.[k] ?? 0} checked={lens.includes(k)} onChange={() => toggle('len', lens, k)} />
         ))}
       </FilterGroup>
+      <FilterGroup title={t.search.style}>
+        {['luxury', 'signature', 'culture', 'family', 'honeymoon', 'classic', 'photography', 'tailor'].map((k) => (
+          <Check
+            key={k}
+            label={t.styles[k]?.[0] || k}
+            count=""
+            checked={style === k}
+            onChange={() => setParam('style', style === k ? '' : k)}
+          />
+        ))}
+      </FilterGroup>
     </>
   )
 
@@ -142,7 +173,7 @@ export function Tours() {
           <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center">
             <label className="relative flex-1">
               <Icon name="search" size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
-              <input className="field !pl-10" defaultValue={params.get('q') || ''} placeholder={t.search.keywordPh} onChange={(e) => setParam('q', e.target.value)} aria-label={t.search.keyword} />
+              <input className="field !pl-10" value={searchInput} placeholder={t.search.keywordPh} onChange={(e) => setSearchInput(e.target.value)} aria-label={t.search.keyword} />
             </label>
             <p className="text-muted sm:ml-4"><strong className="text-xl text-accent-500">{res === false ? 0 : totalFound}</strong> {pt.found}</p>
           </div>
@@ -152,7 +183,7 @@ export function Tours() {
             <p className="py-10 text-center text-muted">{t.api.loadError}</p>
           ) : list.length ? (
             <>
-              <div key={`${lens}-${regions}-${dests}-${q}-${cur}`} className="grid animate-[fade-up_.5s_ease] gap-6 sm:grid-cols-2 xl:grid-cols-3">
+              <div key={`${lens}-${regions}-${dests}-${style}-${q}-${cur}`} className="grid animate-[fade-up_.5s_ease] gap-6 sm:grid-cols-2 xl:grid-cols-3">
                 {list.map((x) => <RealTourCard key={x.id} x={x} />)}
               </div>
               <Pagination page={cur} pages={pages} onChange={goTo} />
@@ -183,7 +214,7 @@ function buildItinerary(p, stopInfo) {
 export function TourDetail() {
   const { id } = useParams()
   const { t, lang } = useLang()
-  const { packages: PACKAGES, stopInfo: STOP_INFO } = useCatalog()
+  const { packages: PACKAGES, stopInfo: STOP_INFO, contact: CONTACT } = useCatalog()
   const d = t.detail
   const tr = useTr()
   const p = PACKAGES.find((x) => x.id === id)
@@ -229,7 +260,7 @@ export function TourDetail() {
                   <Icon name="chevD" size={18} className="ml-auto shrink-0 transition group-open:rotate-180" />
                 </summary>
                 <div className="grid gap-4 px-5 pb-5 sm:grid-cols-[180px_1fr] sm:items-center">
-                  {s.info && <img className="aspect-[16/9] w-full rounded-xl object-cover sm:aspect-[4/3]" src={s.info.img} srcSet={srcSet(s.info.img)} sizes={CARD} alt={s.name} loading="lazy" />}
+                  {s.info && <img className="aspect-[16/9] w-full rounded-xl object-cover sm:aspect-[4/3]" src={cdn(s.info.img)} srcSet={srcSet(s.info.img)} sizes={CARD} alt={s.name} loading="lazy" />}
                   <p className="text-muted">{s.info ? s.info[lang] : tr(p.highlights[0])}</p>
                 </div>
               </details>
@@ -266,15 +297,15 @@ export function TourDetail() {
           <h3 className="mt-3 font-serif text-2xl font-bold">{d.book}</h3>
           <p className="mt-1 text-sm text-muted">{d.bookSub}</p>
           <form className="mt-4 grid gap-3" onSubmit={submit} data-form="booking">
-            <label><span className="label">{t.form.name} *</span><input className="field" required name="name" autoComplete="name" /></label>
-            <label><span className="label">{t.form.email} *</span><input className="field" required type="email" name="email" autoComplete="email" /></label>
+            <label><span className="label">{t.form.name} *</span><input className="field" required minLength={2} maxLength={120} name="name" autoComplete="name" /></label>
+            <label><span className="label">{t.form.email} *</span><input className="field" required type="email" maxLength={160} name="email" autoComplete="email" /></label>
             <label><span className="label">{d.date}</span><input className="field" type="date" name="date" /></label>
-            <label><span className="label">{d.pax}</span><input className="field" type="number" min="1" defaultValue="2" name="pax" /></label>
+            <label><span className="label">{d.pax}</span><input className="field" type="number" min="1" max="500" defaultValue="2" name="pax" /></label>
             <input type="hidden" name="tour" value={p.id} />
             <FormStatus error={submit.error} />
             <button type="submit" disabled={submit.submitting} className="btn btn-accent w-full disabled:opacity-60">{submit.submitting ? t.api.sending : d.send} <Icon name="send" size={16} /></button>
           </form>
-          <a className="btn btn-outline mt-3 w-full text-brand" href="https://wa.me/84983393588">{d.askQuestion}</a>
+          <a className="btn btn-outline mt-3 w-full text-brand" href={CONTACT.whatsapp}>{d.askQuestion}</a>
         </aside>
       </section>
 

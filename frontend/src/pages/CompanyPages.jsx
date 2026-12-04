@@ -57,10 +57,10 @@ export function Partners() {
             <p className="mt-4 text-lg text-white/80">{t.b2bSec.body}</p>
           </div>
           <form onSubmit={submit} data-form="partner" className="grid gap-4 rounded-2xl bg-white p-6 text-ink shadow-2xl sm:grid-cols-2 md:p-8">
-            <label><span className="label">{pg.company} *</span><input className="field" required name="company" autoComplete="organization" /></label>
-            <label><span className="label">{pg.country}</span><input className="field" name="country" /></label>
-            <label><span className="label">{t.form.name} *</span><input className="field" required name="name" autoComplete="name" /></label>
-            <label><span className="label">{t.form.email} *</span><input className="field" required type="email" name="email" autoComplete="email" /></label>
+            <label><span className="label">{pg.company} *</span><input className="field" required minLength={2} maxLength={160} name="company" autoComplete="organization" /></label>
+            <label><span className="label">{pg.country}</span><input className="field" maxLength={100} name="country" /></label>
+            <label><span className="label">{t.form.name} *</span><input className="field" required minLength={2} maxLength={120} name="name" autoComplete="name" /></label>
+            <label><span className="label">{t.form.email} *</span><input className="field" required type="email" maxLength={160} name="email" autoComplete="email" /></label>
             <label><span className="label">{t.form.phone}</span><input className="field" type="tel" name="phone" autoComplete="tel" /></label>
             <label><span className="label">{pg.volume}</span>
               <select className="field" name="volume"><option>1–5</option><option>6–20</option><option>21–50</option><option>50+</option></select>
@@ -193,12 +193,30 @@ function GuideCategories({ topicCounts, topic, onPick }) {
 
 // Cẩm nang du lịch (kiểu Link 1): banner, lưới thẻ 3 cột + tìm kiếm + phân trang, thanh chuyên mục bên phải, khối kêu gọi.
 export function TravelGuide() {
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const pg = t.pages.guide
   const [params, setParams] = useSearchParams()
   const [page, goTo] = usePage(params, setParams, 'post-list')
   const topic = params.get('topic') === 'dest' || TOPIC_KEYS.includes(params.get('topic')) ? params.get('topic') : ''
   const q = (params.get('q') || '').trim()
+  const [searchInput, setSearchInput] = useState(q)
+
+  useEffect(() => {
+    setSearchInput(q)
+  }, [q])
+
+  useEffect(() => {
+    if (searchInput.trim() === q) return
+    const timer = setTimeout(() => {
+      const next = new URLSearchParams(params)
+      if (searchInput.trim()) next.set('q', searchInput.trim())
+      else next.delete('q')
+      next.delete('page')
+      setParams(next, { replace: true })
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [searchInput, q, params, setParams])
+
   const label = topic === 'dest' ? t.posts.destinations : topic ? t.posts.topics[topic] : t.posts.all
   usePageTitle(topic ? `${label} | ${t.meta.guide}` : t.meta.guide, { desc: pg.sub, image: cdn('/img/tour/doi-che-moc-chau.webp') })
   const apiQs = new URLSearchParams({ page: String(page), limit: String(POST_PAGE) })
@@ -225,7 +243,7 @@ export function TravelGuide() {
             <h2 className="font-card text-2xl font-bold text-ink">{label}</h2>
             <label className="relative w-full sm:w-64">
               <Icon name="search" size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
-              <input className="field !rounded-full !py-2 !pl-10" defaultValue={params.get('q') || ''} placeholder={t.posts.search} onChange={(e) => setParam('q', e.target.value)} aria-label={t.posts.search} />
+              <input className="field !rounded-full !py-2 !pl-10" value={searchInput} placeholder={t.posts.search} onChange={(e) => setSearchInput(e.target.value)} aria-label={t.posts.search} />
             </label>
           </div>
           <div className="mb-6 lg:hidden">
@@ -235,6 +253,22 @@ export function TravelGuide() {
             <div className="py-12 text-center text-muted">{t.realTour.loading}</div>
           ) : res === false ? (
             <div className="py-12 text-center text-muted">{t.api.loadError}</div>
+          ) : posts.length === 0 ? (
+            <div className="rounded-2xl border border-line bg-white py-12 text-center text-muted">
+              <p>{lang === 'zh' ? '未找到符合条件的文章。' : 'No articles found matching your search.'}</p>
+              {(q || topic) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchInput('')
+                    setParams({}, { replace: true })
+                  }}
+                  className="mt-3 text-sm font-semibold text-brand hover:underline"
+                >
+                  {t.pages.tours.reset}
+                </button>
+              )}
+            </div>
           ) : (
             <>
               <div key={`${topic}-${q}-${cur}`} className="grid animate-[fade-up_.5s_ease] gap-5 sm:grid-cols-2 xl:grid-cols-3">

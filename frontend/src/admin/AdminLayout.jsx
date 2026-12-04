@@ -18,13 +18,13 @@ import {
   Star,
 } from 'lucide-react'
 import { useAdminAuth } from './AdminAuthContext'
-import { adminFetch } from './adminApi'
+import { adminFetch, setAdminToken } from './adminApi'
 import { Modal, StatusBadge, ToastBanner, useToast } from './AdminUi'
 import { cdn } from '../img'
 
 const NAV_ITEMS = [
   { to: '/admin', end: true, label: 'Tổng quan', icon: LayoutDashboard },
-  { to: '/admin/inquiries', label: 'Đơn & Yêu cầu', icon: Inbox },
+  { to: '/admin/inquiries', label: 'Đơn & Yêu cầu', icon: Inbox, superOnly: true },
   { to: '/admin/tours', label: 'Tour & Tuyến xe', icon: Map },
   { to: '/admin/packages', label: 'Gói Tour dài ngày', icon: Briefcase },
   { to: '/admin/posts', label: 'Travel Guide & Tin tức', icon: FileText },
@@ -65,7 +65,8 @@ export default function AdminLayout() {
     setPwSaving(true)
     setPwErr('')
     try {
-      await adminFetch('/admin/auth/change-password', { method: 'POST', body: pwForm })
+      const res = await adminFetch('/admin/auth/change-password', { method: 'POST', body: pwForm })
+      if (res?.data?.token) setAdminToken(res.data.token)
       setPwOpen(false)
       setPwForm({ currentPassword: '', newPassword: '' })
       showToast('Đã đổi mật khẩu thành công.')
