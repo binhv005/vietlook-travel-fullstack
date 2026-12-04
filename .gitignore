@@ -43,5 +43,6 @@ frontend/public/*.jpeg
 # Understand-Anything local knowledge graph (internal only)
 .ua/
 
-# Markdown documentation files (local only)
+# Markdown documentation files (local only, keep root README.md)
 *.md
+!/README.md
